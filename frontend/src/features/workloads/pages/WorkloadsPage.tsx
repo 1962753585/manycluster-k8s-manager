@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Card, Descriptions, Drawer, Flex, Segmented, Space, Table, Tag, Typography } from "antd";
+import { Button, Card, Descriptions, Drawer, Flex, InputNumber, Popconfirm, Segmented, Space, Table, Tag, Typography } from "antd";
 
 import { AsyncFeedback } from "../../../components/feedback/AsyncFeedback";
 import { ResourceSearchBar } from "../../../components/tables/ResourceSearchBar";
@@ -14,10 +14,13 @@ export function WorkloadsPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
   const [statusFilter, setStatusFilter] = useState<string>("All");
+  const [scaleValue, setScaleValue] = useState<number>(1);
+  const [actionBusy, setActionBusy] = useState(false);
   const activeClusterId = useAppContextStore((state) => state.activeClusterId);
   const activeNamespace = useAppContextStore((state) => state.activeNamespace);
   const searchTerm = useAppContextStore((state) => state.searchTerm);
   const setSearchTerm = useAppContextStore((state) => state.setSearchTerm);
+  const pushFeedback = useAppContextStore((state) => state.pushFeedback);
 
   useEffect(() => {
     setLoading(true);
@@ -84,6 +87,7 @@ export function WorkloadsPage() {
                           .getWorkload(activeClusterId ?? "", record.namespace, record.kind, record.name)
                           .then(async (detail) => {
                             setSelected(detail);
+                            setScaleValue(extractReplicaTarget(detail.replicas));
                             const firstPod = detail.pods[0];
                             if (firstPod) {
                               setPodLogs(await podService.streamLogs(activeClusterId ?? "", detail.namespace, firstPod.name));
@@ -97,7 +101,20 @@ export function WorkloadsPage() {
                     >
                       Details
                     </Button>
-                    <Button onClick={() => void workloadService.restart(activeClusterId ?? "", record.namespace, record.kind, record.name)}>Restart</Button>
+                    <Button
+                      onClick={() =>
+                        void runAction(async () => {
+                          await workloadService.restart(activeClusterId ?? "", record.namespace, record.kind, record.name);
+                          pushFeedback({
+                            id: crypto.randomUUID(),
+                            status: "success",
+                            title: `Restarted ${record.kind}/${record.name}`
+                          });
+                        })
+                      }
+                    >
+                      Restart
+                    </Button>
                   </Space>
                 )
               }
@@ -109,6 +126,92 @@ export function WorkloadsPage() {
       <Drawer title={selected?.name ?? "Workload detail"} width={880} open={Boolean(selected)} onClose={() => setSelected(undefined)}>
         {selected ? (
           <Space direction="vertical" size="large" style={{ width: "100%" }}>
+            <Card size="small" title="Actions">
+              <Space wrap>
+                <InputNumber min={0} value={scaleValue} onChange={(value) => setScaleValue(value ?? 0)} />
+                <Button
+                  loading={actionBusy}
+                  onClick={() =>
+                    void runAction(async () => {
+                      await workloadService.scale(
+                        activeClusterId ?? "",
+                        selected.namespace,
+                        selected.kind,
+                        selected.name,
+                        scaleValue
+                      );
+                      pushFeedback({
+                        id: crypto.randomUUID(),
+                        status: "success",
+                        title: `Scaled ${selected.kind}/${selected.name} to ${scaleValue}`
+                      });
+                    })
+                  }
+                >
+                  Scale
+                </Button>
+                <Button
+                  loading={actionBusy}
+                  onClick={() =>
+                    void runAction(async () => {
+                      await workloadService.restart(activeClusterId ?? "", selected.namespace, selected.kind, selected.name);
+                      pushFeedback({
+                        id: crypto.randomUUID(),
+                        status: "success",
+                        title: `Restarted ${selected.kind}/${selected.name}`
+                      });
+                    })
+                  }
+                >
+                  Restart
+                </Button>
+                <Button
+                  loading={actionBusy}
+                  onClick={() =>
+                    void runAction(async () => {
+                      const content = await workloadService.exportYaml(
+                        activeClusterId ?? "",
+                        selected.namespace,
+                        selected.kind,
+                        selected.name
+                      );
+                      await navigator.clipboard.writeText(content);
+                      pushFeedback({
+                        id: crypto.randomUUID(),
+                        status: "success",
+                        title: `Copied YAML for ${selected.kind}/${selected.name}`
+                      });
+                    })
+                  }
+                >
+                  Copy YAML
+                </Button>
+                <Popconfirm
+                  title={`Delete ${selected.kind}/${selected.name}?`}
+                  description="This only deletes the workload resource. Confirm carefully."
+                  onConfirm={() =>
+                    void runAction(async () => {
+                      await workloadService.deleteWorkload(
+                        activeClusterId ?? "",
+                        selected.namespace,
+                        selected.kind,
+                        selected.name
+                      );
+                      pushFeedback({
+                        id: crypto.randomUUID(),
+                        status: "success",
+                        title: `Deleted ${selected.kind}/${selected.name}`
+                      });
+                      setSelected(undefined);
+                    })
+                  }
+                >
+                  <Button danger loading={actionBusy}>
+                    Delete
+                  </Button>
+                </Popconfirm>
+              </Space>
+            </Card>
             <Descriptions bordered column={2}>
               <Descriptions.Item label="Namespace">{selected.namespace}</Descriptions.Item>
               <Descriptions.Item label="Strategy">{selected.strategy}</Descriptions.Item>
@@ -179,4 +282,22 @@ export function WorkloadsPage() {
       </Drawer>
     </Space>
   );
+
+  async function runAction(action: () => Promise<void>) {
+    setActionBusy(true);
+    try {
+      await action();
+      setError(undefined);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Action failed");
+    } finally {
+      setActionBusy(false);
+    }
+  }
+}
+
+function extractReplicaTarget(value: string): number {
+  const first = value.split("/")[0];
+  const parsed = Number(first);
+  return Number.isFinite(parsed) ? parsed : 1;
 }
