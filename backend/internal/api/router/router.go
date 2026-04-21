@@ -65,6 +65,7 @@ func New(
 		api.GET("/clusters/:clusterId/namespaces/:namespace/services", resourcesHandler.ListServices)
 		api.POST("/clusters/:clusterId/namespaces/:namespace/services", resourcesHandler.UpsertService)
 		api.GET("/clusters/:clusterId/namespaces/:namespace/services/:name", resourcesHandler.GetService)
+		api.PUT("/clusters/:clusterId/namespaces/:namespace/services/:name", resourcesHandler.UpsertService)
 		api.DELETE("/clusters/:clusterId/namespaces/:namespace/services/:name", resourcesHandler.DeleteService)
 		api.GET("/clusters/:clusterId/namespaces/:namespace/configmaps", resourcesHandler.ListConfigMaps)
 		api.POST("/clusters/:clusterId/namespaces/:namespace/configmaps", resourcesHandler.UpsertConfigMap)

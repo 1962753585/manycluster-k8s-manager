@@ -130,6 +130,12 @@ func (h *ResourcesHandler) UpsertService(c *gin.Context) {
 		response.Fail(c, http.StatusBadRequest, "invalid_request", err.Error(), nil)
 		return
 	}
+	if req.Namespace == "" {
+		req.Namespace = c.Param("namespace")
+	}
+	if req.Name == "" {
+		req.Name = c.Param("name")
+	}
 	item, err := h.service.UpsertService(c.Request.Context(), c.Param("clusterId"), req)
 	if err != nil {
 		h.fail(c, err, "service_apply_failed")
