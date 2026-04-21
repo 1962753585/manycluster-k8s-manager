@@ -1,0 +1,851 @@
+openapi: 3.0.3
+info:
+  title: K8s ManyClusterManager MVP API
+  version: 1.0.0
+  description: REST API contract for the K8s ManyClusterManager MVP.
+servers:
+  - url: /api/v1
+paths:
+  /clusters:
+    get:
+      summary: List managed clusters
+      responses:
+        '200':
+          description: Cluster list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterListResponse'
+    post:
+      summary: Register a cluster
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/KubeconfigClusterCreateRequest'
+                - $ref: '#/components/schemas/TokenClusterCreateRequest'
+      responses:
+        '201':
+          description: Cluster created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterResponse'
+        '400':
+          $ref: '#/components/responses/ErrorResponse'
+  /clusters/{clusterId}:
+    get:
+      summary: Get cluster detail and summary
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: Cluster detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterDetailResponse'
+    patch:
+      summary: Update cluster metadata
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClusterUpdateRequest'
+      responses:
+        '200':
+          description: Cluster updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterResponse'
+    delete:
+      summary: Delete managed cluster record
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '204':
+          description: Cluster deleted
+  /clusters/{clusterId}/recheck:
+    post:
+      summary: Recheck cluster connectivity and capability
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: Recheck result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterResponse'
+  /clusters/{clusterId}/disable:
+    post:
+      summary: Disable a cluster
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: Cluster disabled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterResponse'
+  /clusters/{clusterId}/enable:
+    post:
+      summary: Enable a cluster
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: Cluster enabled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterResponse'
+  /clusters/{clusterId}/overview:
+    get:
+      summary: Get cluster overview
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+      responses:
+        '200':
+          description: Overview payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClusterOverviewResponse'
+  /clusters/{clusterId}/namespaces:
+    get:
+      summary: List namespaces in a cluster
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+        - in: query
+          name: search
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Namespace list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamespaceListResponse'
+    post:
+      summary: Create namespace
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamespaceUpsertRequest'
+      responses:
+        '201':
+          description: Namespace created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamespaceResponse'
+  /clusters/{clusterId}/namespaces/{namespace}:
+    get:
+      summary: Get namespace overview
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+        - $ref: '#/components/parameters/Namespace'
+      responses:
+        '200':
+          description: Namespace detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamespaceOverviewResponse'
+    patch:
+      summary: Update namespace labels and annotations
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+        - $ref: '#/components/parameters/Namespace'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NamespaceUpdateRequest'
+      responses:
+        '200':
+          description: Namespace updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NamespaceResponse'
+    delete:
+      summary: Delete namespace
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+        - $ref: '#/components/parameters/Namespace'
+      responses:
+        '204':
+          description: Namespace deleted
+  /clusters/{clusterId}/namespaces/{namespace}/workloads:
+    get:
+      summary: List workloads by type
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+        - $ref: '#/components/parameters/Namespace'
+        - in: query
+          name: kind
+          schema:
+            type: string
+            enum: [Deployment, StatefulSet, DaemonSet, Job, CronJob]
+        - in: query
+          name: status
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Workload list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkloadListResponse'
+  /clusters/{clusterId}/namespaces/{namespace}/workloads/{kind}/{name}:
+    get:
+      summary: Get workload detail
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+        - $ref: '#/components/parameters/Namespace'
+        - $ref: '#/components/parameters/Kind'
+        - $ref: '#/components/parameters/Name'
+      responses:
+        '200':
+          description: Workload detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkloadDetailResponse'
+    delete:
+      summary: Delete workload
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+        - $ref: '#/components/parameters/Namespace'
+        - $ref: '#/components/parameters/Kind'
+        - $ref: '#/components/parameters/Name'
+      responses:
+        '204':
+          description: Workload deleted
+  /clusters/{clusterId}/namespaces/{namespace}/workloads/{kind}/{name}/scale:
+    post:
+      summary: Scale workload
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+        - $ref: '#/components/parameters/Namespace'
+        - $ref: '#/components/parameters/Kind'
+        - $ref: '#/components/parameters/Name'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [replicas]
+              properties:
+                replicas:
+                  type: integer
+                  minimum: 0
+      responses:
+        '200':
+          description: Workload scaled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkloadResponse'
+  /clusters/{clusterId}/namespaces/{namespace}/workloads/{kind}/{name}/restart:
+    post:
+      summary: Restart workload
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+        - $ref: '#/components/parameters/Namespace'
+        - $ref: '#/components/parameters/Kind'
+        - $ref: '#/components/parameters/Name'
+      responses:
+        '202':
+          description: Restart triggered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationResponse'
+  /clusters/{clusterId}/namespaces/{namespace}/workloads/{kind}/{name}/rollback:
+    post:
+      summary: Roll back workload to previous revision
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+        - $ref: '#/components/parameters/Namespace'
+        - $ref: '#/components/parameters/Kind'
+        - $ref: '#/components/parameters/Name'
+      responses:
+        '202':
+          description: Rollback triggered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OperationResponse'
+  /clusters/{clusterId}/namespaces/{namespace}/pods/{podName}:
+    get:
+      summary: Get pod detail
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+        - $ref: '#/components/parameters/Namespace'
+        - in: path
+          name: podName
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Pod detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodDetailResponse'
+  /clusters/{clusterId}/namespaces/{namespace}/pods/{podName}/logs/stream:
+    get:
+      summary: Stream pod logs via Server-Sent Events
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+        - $ref: '#/components/parameters/Namespace'
+        - in: path
+          name: podName
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: container
+          schema:
+            type: string
+        - in: query
+          name: tailLines
+          schema:
+            type: integer
+        - in: query
+          name: follow
+          schema:
+            type: boolean
+            default: true
+      responses:
+        '200':
+          description: SSE stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+  /clusters/{clusterId}/namespaces/{namespace}/services:
+    get:
+      summary: List services
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+        - $ref: '#/components/parameters/Namespace'
+      responses:
+        '200':
+          description: Service list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ServiceListResponse'
+  /clusters/{clusterId}/namespaces/{namespace}/config-resources/{resourceType}:
+    get:
+      summary: List ConfigMaps or Secrets
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+        - $ref: '#/components/parameters/Namespace'
+        - in: path
+          name: resourceType
+          required: true
+          schema:
+            type: string
+            enum: [configmaps, secrets]
+      responses:
+        '200':
+          description: Config resource list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfigResourceListResponse'
+  /clusters/{clusterId}/namespaces/{namespace}/pvcs:
+    get:
+      summary: List PVCs
+      parameters:
+        - $ref: '#/components/parameters/ClusterId'
+        - $ref: '#/components/parameters/Namespace'
+      responses:
+        '200':
+          description: PVC list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PvcListResponse'
+  /yaml/apply:
+    post:
+      summary: Apply YAML to a target cluster and namespace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/YamlApplyRequest'
+      responses:
+        '200':
+          description: Apply result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/YamlApplyResponse'
+  /yaml/export:
+    post:
+      summary: Export cleaned YAML from a resource reference
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/YamlExportRequest'
+      responses:
+        '200':
+          description: Export result
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/YamlExportResponse'
+components:
+  parameters:
+    ClusterId:
+      in: path
+      name: clusterId
+      required: true
+      schema:
+        type: string
+    Namespace:
+      in: path
+      name: namespace
+      required: true
+      schema:
+        type: string
+    Kind:
+      in: path
+      name: kind
+      required: true
+      schema:
+        type: string
+    Name:
+      in: path
+      name: name
+      required: true
+      schema:
+        type: string
+  responses:
+    ErrorResponse:
+      description: Error response
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+  schemas:
+    ApiResponseMeta:
+      type: object
+      properties:
+        requestId:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+    ErrorResponse:
+      type: object
+      required: [error, meta]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+              additionalProperties: true
+        meta:
+          $ref: '#/components/schemas/ApiResponseMeta'
+    Cluster:
+      type: object
+      required: [id, displayName, apiServer, enabled, status]
+      properties:
+        id:
+          type: string
+        displayName:
+          type: string
+        apiServer:
+          type: string
+        enabled:
+          type: boolean
+        status:
+          type: string
+        k8sVersion:
+          type: string
+        nodeCount:
+          type: integer
+        namespaceCount:
+          type: integer
+        labels:
+          type: array
+          items:
+            $ref: '#/components/schemas/Label'
+    Label:
+      type: object
+      properties:
+        key:
+          type: string
+        value:
+          type: string
+    ClusterListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Cluster'
+        meta:
+          $ref: '#/components/schemas/ApiResponseMeta'
+    ClusterResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/Cluster'
+        meta:
+          $ref: '#/components/schemas/ApiResponseMeta'
+    ClusterDetailResponse:
+      type: object
+      properties:
+        data:
+          allOf:
+            - $ref: '#/components/schemas/Cluster'
+            - type: object
+              properties:
+                remark:
+                  type: string
+                permissions:
+                  type: object
+                  additionalProperties:
+                    type: boolean
+        meta:
+          $ref: '#/components/schemas/ApiResponseMeta'
+    ClusterOverviewResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            cluster:
+              $ref: '#/components/schemas/Cluster'
+            nodes:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+            namespaces:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+            resourceSummary:
+              type: object
+              additionalProperties:
+                type: integer
+        meta:
+          $ref: '#/components/schemas/ApiResponseMeta'
+    KubeconfigClusterCreateRequest:
+      type: object
+      required: [mode, kubeconfigContent, contexts, displayName]
+      properties:
+        mode:
+          type: string
+          enum: [kubeconfig]
+        kubeconfigContent:
+          type: string
+        contexts:
+          type: array
+          items:
+            type: string
+        displayName:
+          type: string
+        labels:
+          type: array
+          items:
+            $ref: '#/components/schemas/Label'
+        remark:
+          type: string
+    TokenClusterCreateRequest:
+      type: object
+      required: [mode, apiServer, token, displayName]
+      properties:
+        mode:
+          type: string
+          enum: [token]
+        apiServer:
+          type: string
+        token:
+          type: string
+        caBundle:
+          type: string
+        skipTlsVerify:
+          type: boolean
+        displayName:
+          type: string
+        labels:
+          type: array
+          items:
+            $ref: '#/components/schemas/Label'
+        remark:
+          type: string
+    ClusterUpdateRequest:
+      type: object
+      properties:
+        displayName:
+          type: string
+        labels:
+          type: array
+          items:
+            $ref: '#/components/schemas/Label'
+        remark:
+          type: string
+    NamespaceSummary:
+      type: object
+      properties:
+        name:
+          type: string
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        annotations:
+          type: object
+          additionalProperties:
+            type: string
+    NamespaceListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/NamespaceSummary'
+        meta:
+          $ref: '#/components/schemas/ApiResponseMeta'
+    NamespaceResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/NamespaceSummary'
+        meta:
+          $ref: '#/components/schemas/ApiResponseMeta'
+    NamespaceOverviewResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            namespace:
+              $ref: '#/components/schemas/NamespaceSummary'
+            resourceSummary:
+              type: object
+              additionalProperties:
+                type: integer
+            resourceQuota:
+              type: object
+              additionalProperties: true
+        meta:
+          $ref: '#/components/schemas/ApiResponseMeta'
+    NamespaceUpsertRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        annotations:
+          type: object
+          additionalProperties:
+            type: string
+    NamespaceUpdateRequest:
+      type: object
+      properties:
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+        annotations:
+          type: object
+          additionalProperties:
+            type: string
+    WorkloadSummary:
+      type: object
+      properties:
+        kind:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+        replicas:
+          type: integer
+        image:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    WorkloadListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkloadSummary'
+        meta:
+          $ref: '#/components/schemas/ApiResponseMeta'
+    WorkloadResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/WorkloadSummary'
+        meta:
+          $ref: '#/components/schemas/ApiResponseMeta'
+    WorkloadDetailResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            workload:
+              $ref: '#/components/schemas/WorkloadSummary'
+            spec:
+              type: object
+              additionalProperties: true
+            pods:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+            events:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+        meta:
+          $ref: '#/components/schemas/ApiResponseMeta'
+    PodDetailResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          additionalProperties: true
+        meta:
+          $ref: '#/components/schemas/ApiResponseMeta'
+    ServiceListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        meta:
+          $ref: '#/components/schemas/ApiResponseMeta'
+    ConfigResourceListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        meta:
+          $ref: '#/components/schemas/ApiResponseMeta'
+    PvcListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        meta:
+          $ref: '#/components/schemas/ApiResponseMeta'
+    YamlApplyRequest:
+      type: object
+      required: [clusterId, namespace, yaml]
+      properties:
+        clusterId:
+          type: string
+        namespace:
+          type: string
+        yaml:
+          type: string
+        dryRun:
+          type: boolean
+          default: false
+    YamlApplyResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            applied:
+              type: array
+              items:
+                type: object
+                additionalProperties: true
+            warnings:
+              type: array
+              items:
+                type: string
+        meta:
+          $ref: '#/components/schemas/ApiResponseMeta'
+    YamlExportRequest:
+      type: object
+      required: [clusterId, namespace, kind, name]
+      properties:
+        clusterId:
+          type: string
+        namespace:
+          type: string
+        kind:
+          type: string
+        name:
+          type: string
+    YamlExportResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            yaml:
+              type: string
+        meta:
+          $ref: '#/components/schemas/ApiResponseMeta'
+    OperationResponse:
+      type: object
+      properties:
+        data:
+          type: object
+          properties:
+            operationId:
+              type: string
+            status:
+              type: string
+        meta:
+          $ref: '#/components/schemas/ApiResponseMeta'

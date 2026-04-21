@@ -1,50 +1,145 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!--
+Sync Impact Report
+- Version change: N/A -> 1.0.0
+- Modified principles:
+  - Placeholder Principle 1 -> I. Kubectl-Parity MVP
+  - Placeholder Principle 2 -> II. Explicit Scope Red Lines
+  - Placeholder Principle 3 -> III. Native Kubernetes API Fidelity
+  - Placeholder Principle 4 -> IV. Security and Safe Operations
+  - Placeholder Principle 5 -> V. Minimal Stack and Cross-Version Consistency
+- Added sections:
+  - Technical Guardrails
+  - Development Workflow and Delivery Gates
+- Removed sections:
+  - None
+- Templates requiring updates:
+  - ⚠ pending /Users/lixin/Desktop/ai_project/k8s-manyclustermanager/.specify/templates/plan-template.md
+  - ⚠ pending /Users/lixin/Desktop/ai_project/k8s-manyclustermanager/.specify/templates/spec-template.md
+  - ⚠ pending /Users/lixin/Desktop/ai_project/k8s-manyclustermanager/.specify/templates/tasks-template.md
+  - ⚠ pending .specify/templates/commands/*.md (directory not present, nothing to sync)
+- Follow-up TODOs:
+  - None
+-->
+# K8s ManyClusterManager MVP Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Kubectl-Parity MVP
+The product MUST do one job only: provide a lightweight multi-cluster Kubernetes
+web interface that replaces the most common `kubectl` resource operations for
+operators and developers. Every feature MUST map directly to an everyday
+resource-management action such as cluster selection, namespace switching,
+resource listing, detail inspection, create, edit, restart, scale, or standard
+delete. Any work that does not strengthen this kubectl-parity workflow is out of
+scope for MVP.
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+Rationale: the project succeeds only if it becomes a clearer interface for the
+operations people already perform with `kubectl`, not a general platform.
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+### II. Explicit Scope Red Lines
+The following capabilities are prohibited in MVP and MUST NOT appear in specs,
+plans, tasks, code, or release notes unless this constitution is amended first:
+CI/CD, pipelines, image management, metrics monitoring, log aggregation,
+alerting systems, fine-grained RBAC, user roles, organization management,
+cluster creation, cluster upgrade, cluster destruction, Ingress management, PV
+management, deep Node management, bulk operations, and force delete. The system
+MUST support only management of already existing clusters that have been brought
+under management.
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+Rationale: strict exclusions are required to keep the MVP narrow enough to ship
+and to avoid drifting into adjacent platform products.
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+### III. Native Kubernetes API Fidelity
+All backend behavior MUST be implemented in Go 1.22+ and interact with
+Kubernetes through official `k8s.io/client-go` clients. All frontend work MUST
+use React 18 and TypeScript. Frontend-backend communication MUST use a unified
+RESTful API style. Every user action that changes or reads cluster state MUST
+map transparently to a standard Kubernetes API operation; hidden orchestration,
+black-box abstractions, and workflow engines are forbidden.
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+Rationale: native API fidelity keeps operator expectations aligned with actual
+cluster behavior and reduces debugging ambiguity.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+### IV. Security and Safe Operations
+Cluster credentials, kubeconfigs, tokens, and equivalent secrets MUST be
+encrypted at rest and MUST never be hard-coded, committed in plaintext, or
+returned to the UI unnecessarily. Any state-changing action MUST require an
+explicit user confirmation that identifies the exact cluster, namespace,
+resource kind, and resource name being affected. MVP safety constraints are
+non-negotiable: no bulk mutations, no force deletion, and no ambiguous
+destructive actions. UI and API responses MUST clearly report success, failure,
+and whether cluster state may have partially changed.
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+Rationale: a multi-cluster control surface must default to caution because a
+small mistake can affect production resources immediately.
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+### V. Minimal Stack and Cross-Version Consistency
+The architecture MUST stay minimal and rely on stable, mainstream dependencies.
+New dependencies MUST be introduced only when they provide clear MVP value and
+when a simpler option is insufficient. The product MUST behave consistently
+across Kubernetes 1.28 through 1.36. If a version-specific difference cannot be
+avoided, the behavior difference MUST be documented, tested, and made visible to
+the user rather than hidden.
+
+Rationale: minimal dependencies and strict compatibility are essential for a
+tool that must operate reliably across heterogeneous clusters.
+
+## Technical Guardrails
+
+- Backend language is fixed to Go 1.22 or newer.
+- Frontend language is fixed to React 18 plus TypeScript.
+- Kubernetes access MUST use official `k8s.io/client-go`.
+- Frontend-backend communication MUST use a unified RESTful API convention.
+- Compatibility target is Kubernetes 1.28 through 1.36 inclusive.
+- Frontend and backend MUST remain separated by clear API contracts.
+- Go code MUST follow official Go style and be formatted with `gofmt`.
+- TypeScript code MUST pass ESLint and Prettier formatting.
+- Sensitive values such as cluster credentials and tokens MUST never be
+  hard-coded in source, configuration templates, examples, or tests.
+
+## Development Workflow and Delivery Gates
+
+- Git Flow is mandatory.
+  `main` MUST remain stable and receive only tested `release/*` and
+  `hotfix/*` merges.
+  `develop` MUST be the integration branch for ongoing development.
+  `feature/*` branches MUST be created from `develop` and merged back into
+  `develop`.
+  `release/*` branches MUST be created from `develop` and merged into both
+  `main` and `develop`.
+  `hotfix/*` branches MUST be created from `main` and merged into both `main`
+  and `develop`.
+- Commit messages MUST follow Conventional Commits.
+- Every completed feature increment MUST be committed to Git immediately after
+  development is finished; leaving finished feature work uncommitted is not
+  allowed.
+- All merges to `main` and `develop` MUST pass code review.
+- Project versioning MUST follow Semantic Versioning 2.0.0.
+- Plans, specs, and review notes MUST explicitly confirm that MVP red lines are
+  preserved, Kubernetes 1.28-1.36 compatibility is considered, and state-changing
+  actions include user confirmation.
+- User experience requirements are mandatory: global cluster switching, global
+  namespace switching, timely operation feedback, and clear loading states MUST
+  exist for all remote cluster interactions.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+This constitution supersedes conflicting guidance in specifications, plans,
+tasks, and implementation notes. Every feature review, code review, and release
+review MUST verify compliance with the five core principles and the technical
+guardrails above. Any exception requires an explicit constitution amendment with
+documented rationale before implementation starts.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+Constitution versioning follows Semantic Versioning:
+
+- MAJOR: removes or weakens a principle, red line, or governance rule
+- MINOR: adds a new principle, section, or materially stronger mandatory rule
+- PATCH: clarifies wording without changing governance intent
+
+Amendments require approval through repository review and MUST trigger a sync
+review of dependent templates and process docs. Compliance reviews MUST reject
+work that introduces forbidden platform domains, violates the mandated stack,
+weakens safety controls, skips post-feature Git commits, or leaves Kubernetes
+1.28-1.36 compatibility unverified.
+
+**Version**: 1.0.0 | **Ratified**: 2026-04-21 | **Last Amended**: 2026-04-21
