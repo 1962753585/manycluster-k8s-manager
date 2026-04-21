@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { Button, Card, Descriptions, Drawer, Flex, Input, Segmented, Space, Table, Tag, Typography } from "antd";
+import { Button, Card, Descriptions, Drawer, Flex, Segmented, Space, Table, Tag, Typography } from "antd";
 
+import { AsyncFeedback } from "../../../components/feedback/AsyncFeedback";
+import { ResourceSearchBar } from "../../../components/tables/ResourceSearchBar";
 import { podService } from "../../../services/pod-service";
 import { workloadService, type WorkloadDetail, type WorkloadSummary } from "../../../services/workload-service";
 import { useAppContextStore } from "../../../store/app-context";
@@ -10,6 +12,7 @@ export function WorkloadsPage() {
   const [selected, setSelected] = useState<WorkloadDetail>();
   const [podLogs, setPodLogs] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string>();
   const [statusFilter, setStatusFilter] = useState<string>("All");
   const activeClusterId = useAppContextStore((state) => state.activeClusterId);
   const activeNamespace = useAppContextStore((state) => state.activeNamespace);
@@ -22,8 +25,10 @@ export function WorkloadsPage() {
       .listWorkloads(activeClusterId, activeNamespace, statusFilter === "All" ? undefined : statusFilter)
       .then((items) => {
         setWorkloads(items);
-        setLoading(false);
-      });
+        setError(undefined);
+      })
+      .catch((err: Error) => setError(err.message))
+      .finally(() => setLoading(false));
   }, [activeClusterId, activeNamespace, statusFilter]);
 
   const filtered = useMemo(
@@ -47,55 +52,59 @@ export function WorkloadsPage() {
         </div>
         <Space>
           <Segmented options={["All", "Healthy", "Warning", "Failed"]} value={statusFilter} onChange={(value) => setStatusFilter(String(value))} />
-          <Input.Search
-            allowClear
+          <ResourceSearchBar
             placeholder="Search workload"
-            style={{ width: 300 }}
+            width={300}
             value={searchTerm}
-            onChange={(event) => setSearchTerm(event.target.value)}
+            onChange={setSearchTerm}
           />
         </Space>
       </Flex>
 
-      <Card>
-        <Table
-          rowKey="uid"
-          loading={loading}
-          pagination={false}
-          dataSource={filtered}
-          columns={[
-            { title: "Kind", dataIndex: "kind" },
-            { title: "Name", dataIndex: "name" },
-            { title: "Namespace", dataIndex: "namespace" },
-            { title: "Status", render: (_, record) => <Tag color={record.status === "Healthy" ? "green" : record.status === "Warning" ? "orange" : "red"}>{record.status}</Tag> },
-            { title: "Replicas", dataIndex: "replicas" },
-            { title: "Image", dataIndex: "image" },
-            {
-              title: "Action",
-              render: (_, record) => (
-                <Space>
-                  <Button
-                    onClick={() => {
-                      void workloadService.getWorkload(activeClusterId ?? "", record.namespace, record.kind, record.name).then(async (detail) => {
-                        setSelected(detail);
-                        const firstPod = detail.pods[0];
-                        if (firstPod) {
-                          setPodLogs(await podService.streamLogs(activeClusterId ?? "", detail.namespace, firstPod.name));
-                        } else {
-                          setPodLogs([]);
-                        }
-                      });
-                    }}
-                  >
-                    Details
-                  </Button>
-                  <Button onClick={() => void workloadService.restart(activeClusterId ?? "", record.namespace, record.kind, record.name)}>Restart</Button>
-                </Space>
-              )
-            }
-          ]}
-        />
-      </Card>
+      <AsyncFeedback loading={loading} error={error}>
+        <Card>
+          <Table
+            rowKey="uid"
+            pagination={false}
+            dataSource={filtered}
+            columns={[
+              { title: "Kind", dataIndex: "kind" },
+              { title: "Name", dataIndex: "name" },
+              { title: "Namespace", dataIndex: "namespace" },
+              { title: "Status", render: (_, record) => <Tag color={record.status === "Healthy" ? "green" : record.status === "Warning" ? "orange" : "red"}>{record.status}</Tag> },
+              { title: "Replicas", dataIndex: "replicas" },
+              { title: "Image", dataIndex: "image" },
+              {
+                title: "Action",
+                render: (_, record) => (
+                  <Space>
+                    <Button
+                      onClick={() => {
+                        void workloadService
+                          .getWorkload(activeClusterId ?? "", record.namespace, record.kind, record.name)
+                          .then(async (detail) => {
+                            setSelected(detail);
+                            const firstPod = detail.pods[0];
+                            if (firstPod) {
+                              setPodLogs(await podService.streamLogs(activeClusterId ?? "", detail.namespace, firstPod.name));
+                            } else {
+                              setPodLogs([]);
+                            }
+                            setError(undefined);
+                          })
+                          .catch((err: Error) => setError(err.message));
+                      }}
+                    >
+                      Details
+                    </Button>
+                    <Button onClick={() => void workloadService.restart(activeClusterId ?? "", record.namespace, record.kind, record.name)}>Restart</Button>
+                  </Space>
+                )
+              }
+            ]}
+          />
+        </Card>
+      </AsyncFeedback>
 
       <Drawer title={selected?.name ?? "Workload detail"} width={880} open={Boolean(selected)} onClose={() => setSelected(undefined)}>
         {selected ? (

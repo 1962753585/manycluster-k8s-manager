@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Card, Col, Row, Space, Table, Tag, Typography } from "antd";
 
+import { AsyncFeedback } from "../../../components/feedback/AsyncFeedback";
 import { resourceService, type ConfigResource, type PVCResource, type ServiceResource } from "../../../services/resource-service";
 import { useAppContextStore } from "../../../store/app-context";
 
@@ -10,11 +11,24 @@ export function ResourcesPage() {
   const [services, setServices] = useState<ServiceResource[]>([]);
   const [configs, setConfigs] = useState<ConfigResource[]>([]);
   const [pvcs, setPvcs] = useState<PVCResource[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string>();
 
   useEffect(() => {
-    void resourceService.listServices(activeClusterId, activeNamespace).then(setServices);
-    void resourceService.listConfigs(activeClusterId, activeNamespace).then(setConfigs);
-    void resourceService.listPVCs(activeClusterId, activeNamespace).then(setPvcs);
+    setLoading(true);
+    void Promise.all([
+      resourceService.listServices(activeClusterId, activeNamespace),
+      resourceService.listConfigs(activeClusterId, activeNamespace),
+      resourceService.listPVCs(activeClusterId, activeNamespace)
+    ])
+      .then(([nextServices, nextConfigs, nextPvcs]) => {
+        setServices(nextServices);
+        setConfigs(nextConfigs);
+        setPvcs(nextPvcs);
+        setError(undefined);
+      })
+      .catch((err: Error) => setError(err.message))
+      .finally(() => setLoading(false));
   }, [activeClusterId, activeNamespace]);
 
   return (
@@ -28,7 +42,8 @@ export function ResourcesPage() {
         </Typography.Text>
       </div>
 
-      <Row gutter={[16, 16]}>
+      <AsyncFeedback loading={loading} error={error}>
+        <Row gutter={[16, 16]}>
         <Col span={24}>
           <Card title="Services">
             <Table
@@ -84,7 +99,8 @@ export function ResourcesPage() {
             />
           </Card>
         </Col>
-      </Row>
+        </Row>
+      </AsyncFeedback>
     </Space>
   );
 }

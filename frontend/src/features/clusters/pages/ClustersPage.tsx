@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
-import { Button, Card, Descriptions, Drawer, Flex, Input, Space, Table, Tag, Typography } from "antd";
+import { Button, Card, Descriptions, Drawer, Flex, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 
+import { AsyncFeedback } from "../../../components/feedback/AsyncFeedback";
+import { ResourceSearchBar } from "../../../components/tables/ResourceSearchBar";
 import { clusterService, type ClusterOverview, type ClusterSummary } from "../../../services/cluster-service";
 import { useAppContextStore } from "../../../store/app-context";
 
@@ -15,16 +17,21 @@ export function ClustersPage() {
   const [clusters, setClusters] = useState<ClusterSummary[]>([]);
   const [selected, setSelected] = useState<ClusterOverview>();
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string>();
   const searchTerm = useAppContextStore((state) => state.searchTerm);
   const setSearchTerm = useAppContextStore((state) => state.setSearchTerm);
   const setCluster = useAppContextStore((state) => state.setCluster);
 
   useEffect(() => {
     setLoading(true);
-    void clusterService.listClusters().then((items) => {
-      setClusters(items);
-      setLoading(false);
-    });
+    void clusterService
+      .listClusters()
+      .then((items) => {
+        setClusters(items);
+        setError(undefined);
+      })
+      .catch((err: Error) => setError(err.message))
+      .finally(() => setLoading(false));
   }, []);
 
   const columns: ColumnsType<ClusterSummary> = [
@@ -73,18 +80,19 @@ export function ClustersPage() {
             Existing clusters only. Offline clusters stay visible but actions should be avoided.
           </Typography.Text>
         </div>
-        <Input.Search
-          allowClear
+        <ResourceSearchBar
           placeholder="Search by alias, server or label"
-          style={{ width: 360 }}
+          width={360}
           value={searchTerm}
-          onChange={(event) => setSearchTerm(event.target.value)}
+          onChange={setSearchTerm}
         />
       </Flex>
 
-      <Card>
-        <Table rowKey="id" loading={loading} columns={columns} dataSource={filtered} pagination={false} />
-      </Card>
+      <AsyncFeedback loading={loading} error={error}>
+        <Card>
+          <Table rowKey="id" columns={columns} dataSource={filtered} pagination={false} />
+        </Card>
+      </AsyncFeedback>
 
       <Drawer title={selected?.alias ?? "Cluster overview"} width={720} open={Boolean(selected)} onClose={() => setSelected(undefined)}>
         {selected ? (
