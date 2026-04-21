@@ -1,4 +1,5 @@
-import { Button, Card, Flex, Input, Typography } from "antd";
+import Editor from "@monaco-editor/react";
+import { Button, Card, Flex } from "antd";
 
 type Props = {
   title: string;
@@ -20,16 +21,40 @@ export function YamlEditorCard({ title, value, onChange, onFormat, extra, disabl
         </Flex>
       }
     >
-      <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
-        Monaco is not wired yet in the current workspace dependencies, so this module uses a multiline editor shell that can be replaced without changing page contracts.
-      </Typography.Paragraph>
-      <Input.TextArea
+      <Editor
+        height="520px"
+        defaultLanguage="yaml"
+        language="yaml"
         value={value}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
-        autoSize={{ minRows: 18, maxRows: 28 }}
-        spellCheck={false}
-        style={{ fontFamily: "SFMono-Regular, Consolas, monospace" }}
+        onChange={(nextValue) => onChange(nextValue ?? "")}
+        onMount={(editor, monaco) => {
+          monaco.editor.defineTheme("mcm-yaml", {
+            base: "vs-dark",
+            inherit: true,
+            rules: [],
+            colors: {
+              "editor.background": "#0f172a"
+            }
+          });
+          monaco.editor.setTheme("mcm-yaml");
+          editor.updateOptions({
+            minimap: { enabled: false },
+            fontSize: 13,
+            wordWrap: "on",
+            scrollBeyondLastLine: false,
+            readOnly: disabled
+          });
+        }}
+        options={{
+          minimap: { enabled: false },
+          fontSize: 13,
+          wordWrap: "on",
+          scrollBeyondLastLine: false,
+          readOnly: disabled,
+          tabSize: 2,
+          automaticLayout: true
+        }}
+        loading="Loading editor..."
       />
     </Card>
   );
