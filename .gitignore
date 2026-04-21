@@ -1,0 +1,45 @@
+.DS_Store
+Thumbs.db
+*.tmp
+*.swp
+.idea/
+.vscode/
+
+# Node / frontend
+node_modules/
+dist/
+build/
+coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Go / backend
+*.exe
+*.test
+*.out
+bin/
+
+# Runtime data
+data/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+
+# Secrets and environment
+.env
+.env.*
+!.env.example
+.kube/
+kubeconfig*
+*.secret.yaml
+secrets/
+*.key
+*.crt
+*.pem
+
+# Release artifacts
+release/
+tmp/

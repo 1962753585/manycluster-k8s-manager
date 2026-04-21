@@ -1,0 +1,14 @@
+services:
+  manyclustermanager:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: manyclustermanager:local
+    container_name: manyclustermanager
+    env_file:
+      - .env.compose
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
