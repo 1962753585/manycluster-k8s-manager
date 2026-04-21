@@ -91,12 +91,31 @@ async function fallback<T>(request: () => Promise<T>, mock: T): Promise<T> {
 
 export const resourceService = {
   listServices(clusterId?: string, namespace?: string) {
+    if (!clusterId || !namespace) {
+      return Promise.resolve(mockServices.filter((item) => (namespace ? item.namespace === namespace : true)));
+    }
     return fallback(
       async () => {
-        const { data } = await client.get<{ items: ServiceResource[] }>("/services", {
-          params: { clusterId, namespace }
-        });
-        return data.items;
+        const { data } = await client.get<{ data: Array<Record<string, unknown>> }>(
+          `/clusters/${clusterId}/namespaces/${namespace}/services`
+        );
+        return data.data.map((item) => ({
+          kind: "Service" as const,
+          name: String(item.name),
+          namespace: String(item.namespace),
+          type: String(item.type),
+          clusterIP: String(item.clusterIP ?? "-"),
+          externalIP: Array.isArray(item.externalIPs) ? item.externalIPs.join(", ") || "-" : "-",
+          ports: Array.isArray(item.ports)
+            ? item.ports
+                .map((port) => {
+                  const record = port as Record<string, unknown>;
+                  return `${String(record.port ?? "-")}/${String(record.protocol ?? "TCP")}`;
+                })
+                .join(", ")
+            : "-",
+          createdAt: String(item.createdAt ?? "")
+        }));
       },
       mockServices.filter((item) => (namespace ? item.namespace === namespace : true))
     );

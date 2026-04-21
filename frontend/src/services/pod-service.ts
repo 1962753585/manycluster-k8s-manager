@@ -15,6 +15,20 @@ export type PodDetail = {
   }>;
 };
 
+type PodDetailDto = {
+  name: string;
+  namespace: string;
+  status: string;
+  nodeName?: string;
+  podIP?: string;
+  events?: Array<{
+    type?: string;
+    reason?: string;
+    message?: string;
+    timestamp: string;
+  }>;
+};
+
 const client = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? "/api/v1",
   timeout: 10000
@@ -53,22 +67,40 @@ export const podService = {
   getPod(clusterId: string, namespace: string, name: string) {
     return fallback(
       async () => {
-        const { data } = await client.get<PodDetail>(`/pods/${namespace}/${name}`, {
-          params: { clusterId }
-        });
-        return data;
+        const { data } = await client.get<{ data: PodDetailDto }>(
+          `/clusters/${clusterId}/namespaces/${namespace}/pods/${name}`
+        );
+        return {
+          name: data.data.name,
+          namespace: data.data.namespace,
+          phase: data.data.status,
+          nodeName: data.data.nodeName ?? "-",
+          podIP: data.data.podIP ?? "-",
+          logs: [],
+          events:
+            data.data.events?.map((event) => ({
+              type: event.type ?? "",
+              reason: event.reason ?? "",
+              message: event.message ?? "",
+              timestamp: event.timestamp
+            })) ?? []
+        };
       },
       mockPod
     );
   },
 
-  streamLogs(clusterId: string, namespace: string, name: string) {
+  async streamLogs(clusterId: string, namespace: string, name: string) {
     return fallback(
       async () => {
-        const { data } = await client.get<{ lines: string[] }>(`/pods/${namespace}/${name}/logs`, {
-          params: { clusterId }
-        });
-        return data.lines;
+        const response = await fetch(
+          `${import.meta.env.VITE_API_BASE_URL ?? "/api/v1"}/clusters/${clusterId}/namespaces/${namespace}/pods/${name}/logs`
+        );
+        const text = await response.text();
+        return text
+          .split("\n")
+          .filter((line) => line.startsWith("data: "))
+          .map((line) => line.slice(6));
       },
       mockPod.logs
     );

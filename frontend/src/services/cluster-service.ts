@@ -19,8 +19,8 @@ export type ClusterOverview = ClusterSummary & {
   namespaces: string[];
   nodes: Array<{
     name: string;
-    version: string;
-    internalIP: string;
+    version?: string;
+    internalIP?: string;
     ready: boolean;
   }>;
   resourceCounts: Array<{
@@ -37,6 +37,20 @@ export type ClusterUpsertPayload = {
   contextName?: string;
   labels?: string[];
   notes?: string;
+};
+
+type ClusterRecord = {
+  id: string;
+  apiServer?: string;
+  displayName?: string;
+  status?: string;
+  k8sVersion?: string;
+  nodeCount?: number;
+  namespaceCount?: number;
+  labels?: Array<{ key: string; value: string }>;
+  lastCheckedAt?: string;
+  enabled?: boolean;
+  remark?: string;
 };
 
 const client = axios.create({
@@ -97,6 +111,34 @@ function toSummary(cluster: ClusterOverview): ClusterSummary {
   return summary;
 }
 
+function mapLabels(labels?: Array<{ key: string; value: string }>): string[] {
+  return (labels ?? []).map((label) => `${label.key}=${label.value}`);
+}
+
+function mapStatus(status?: string, enabled?: boolean): ClusterStatus {
+  if (enabled === false) {
+    return "disabled";
+  }
+  if (status === "offline") {
+    return "offline";
+  }
+  return "online";
+}
+
+function mapCluster(record: ClusterRecord): ClusterSummary {
+  return {
+    id: record.id,
+    alias: record.displayName || record.id,
+    server: record.apiServer || "",
+    status: mapStatus(record.status, record.enabled),
+    version: record.k8sVersion || "-",
+    nodeCount: record.nodeCount ?? 0,
+    namespaceCount: record.namespaceCount ?? 0,
+    labels: mapLabels(record.labels),
+    lastCheckedAt: record.lastCheckedAt || ""
+  };
+}
+
 async function fallback<T>(request: () => Promise<T>, mock: T): Promise<T> {
   try {
     return await request();
@@ -109,18 +151,41 @@ export const clusterService = {
   listClusters() {
     return fallback(
       async () => {
-        const { data } = await client.get<{ data: ClusterSummary[] }>("/clusters");
-        return data.data;
+        const { data } = await client.get<{ data: ClusterRecord[] }>("/clusters");
+        return data.data.map(mapCluster);
       },
       mockClusters.map(toSummary)
     );
   },
 
   getClusterOverview(id: string) {
-    return fallback(
-      async () => {
-        const { data } = await client.get<{ data: ClusterOverview }>(`/clusters/${id}/overview`);
-        return data.data;
+    return fallback<ClusterOverview>(
+      async (): Promise<ClusterOverview> => {
+        const { data } = await client.get<{
+          data: {
+            cluster: ClusterRecord;
+            nodes?: Array<{ name: string; status?: string }>;
+            namespaces?: Array<{ name: string }>;
+            resourceSummary?: Record<string, number>;
+          };
+        }>(`/clusters/${id}/overview`);
+
+        const payload = data.data;
+        const summary = mapCluster(payload.cluster);
+
+        return {
+          ...summary,
+          notes: payload.cluster.remark,
+          namespaces: (payload.namespaces ?? []).map((item) => item.name),
+          nodes: (payload.nodes ?? []).map((item) => ({
+            name: item.name,
+            ready: item.status === "True"
+          })),
+          resourceCounts: Object.entries(payload.resourceSummary ?? {}).map(([kind, count]) => ({
+            kind,
+            count
+          }))
+        };
       },
       mockClusters.find((cluster) => cluster.id === id) ?? mockClusters[0]
     );
@@ -129,8 +194,27 @@ export const clusterService = {
   createCluster(payload: ClusterUpsertPayload) {
     return fallback(
       async () => {
-        const { data } = await client.post<{ data: ClusterSummary }>("/clusters", payload);
-        return data.data;
+        const body =
+          payload.kubeconfig != null
+            ? {
+                mode: "kubeconfig",
+                displayName: payload.alias,
+                kubeconfigContent: payload.kubeconfig,
+                contexts: payload.contextName ? [payload.contextName] : [],
+                labels: payload.labels?.map(parseLabel) ?? [],
+                remark: payload.notes ?? ""
+              }
+            : {
+                mode: "token",
+                displayName: payload.alias,
+                apiServer: payload.server ?? "",
+                bearerToken: payload.token ?? "",
+                labels: payload.labels?.map(parseLabel) ?? [],
+                remark: payload.notes ?? ""
+              };
+
+        const { data } = await client.post<{ data: ClusterRecord }>("/clusters", body);
+        return mapCluster(data.data);
       },
       {
         ...toSummary(mockClusters[0]),
@@ -143,8 +227,12 @@ export const clusterService = {
   updateCluster(id: string, payload: Partial<ClusterUpsertPayload>) {
     return fallback(
       async () => {
-        const { data } = await client.patch<{ data: ClusterSummary }>(`/clusters/${id}`, payload);
-        return data.data;
+        const { data } = await client.patch<{ data: ClusterRecord }>(`/clusters/${id}`, {
+          displayName: payload.alias,
+          labels: payload.labels?.map(parseLabel) ?? [],
+          remark: payload.notes ?? ""
+        });
+        return mapCluster(data.data);
       },
       {
         ...toSummary(mockClusters.find((cluster) => cluster.id === id) ?? mockClusters[0]),
@@ -156,8 +244,8 @@ export const clusterService = {
   recheckCluster(id: string) {
     return fallback(
       async () => {
-        const { data } = await client.post<{ data: { cluster: ClusterSummary } }>(`/clusters/${id}/recheck`);
-        return data.data.cluster;
+        const { data } = await client.post<{ data: { cluster: ClusterRecord } }>(`/clusters/${id}/recheck`);
+        return mapCluster(data.data.cluster);
       },
       toSummary(mockClusters.find((cluster) => cluster.id === id) ?? mockClusters[0])
     );
@@ -167,7 +255,7 @@ export const clusterService = {
     return fallback(
       async () => {
         const endpoint = enabled ? "enable" : "disable";
-        const { data } = await client.post<{ data: ClusterSummary }>(
+        const { data } = await client.post<{ data: ClusterRecord }>(
           `/clusters/${id}/${endpoint}`,
           {},
           {
@@ -176,7 +264,7 @@ export const clusterService = {
             }
           }
         );
-        return data.data;
+        return mapCluster(data.data);
       },
       {
         ...toSummary(mockClusters.find((cluster) => cluster.id === id) ?? mockClusters[0]),
@@ -199,3 +287,8 @@ export const clusterService = {
     );
   }
 };
+
+function parseLabel(input: string): { key: string; value: string } {
+  const [key, value = ""] = input.split("=");
+  return { key, value };
+}
