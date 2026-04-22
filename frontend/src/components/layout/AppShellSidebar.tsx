@@ -35,7 +35,7 @@ export function AppShellSidebar() {
           ManyCluster
         </Typography.Title>
         <Typography.Text style={{ color: "rgba(255,255,255,0.65)" }}>
-          MVP Console
+          MVP 控制台
         </Typography.Text>
       </div>
       <Menu

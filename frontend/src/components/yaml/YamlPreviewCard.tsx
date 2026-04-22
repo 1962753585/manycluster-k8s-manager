@@ -3,13 +3,14 @@ import { Card, Typography } from "antd";
 type Props = {
   title: string;
   content: string;
+  extra?: React.ReactNode;
 };
 
-export function YamlPreviewCard({ title, content }: Props) {
+export function YamlPreviewCard({ title, content, extra }: Props) {
   return (
-    <Card title={title}>
+    <Card title={title} extra={extra}>
       <Typography.Paragraph type="secondary">
-        Exported manifests are sanitized for kubectl-safe reuse by removing server-generated metadata.
+        导出的清单会移除服务端生成的元数据，便于安全复用到 kubectl。
       </Typography.Paragraph>
       <pre
         style={{

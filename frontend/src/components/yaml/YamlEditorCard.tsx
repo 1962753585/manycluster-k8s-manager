@@ -17,7 +17,7 @@ export function YamlEditorCard({ title, value, onChange, onFormat, extra, disabl
       extra={
         <Flex gap={8}>
           {extra}
-          {onFormat ? <Button onClick={onFormat}>Format</Button> : null}
+          {onFormat ? <Button onClick={onFormat}>格式化</Button> : null}
         </Flex>
       }
     >
@@ -54,7 +54,7 @@ export function YamlEditorCard({ title, value, onChange, onFormat, extra, disabl
           tabSize: 2,
           automaticLayout: true
         }}
-        loading="Loading editor..."
+        loading="编辑器加载中..."
       />
     </Card>
   );

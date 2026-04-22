@@ -1,0 +1,128 @@
+- generic [ref=e4]:
+  - complementary [ref=e5]:
+    - generic [ref=e7]:
+      - generic [ref=e8]:
+        - heading "ManyCluster" [level=5] [ref=e9]
+        - generic [ref=e10]: MVP 控制台
+      - menu [ref=e11]:
+        - menuitem "cluster 集群" [ref=e12] [cursor=pointer]:
+          - img "cluster" [ref=e13]:
+            - img [ref=e14]
+          - generic [ref=e16]: 集群
+        - menuitem "apartment 命名空间" [ref=e17] [cursor=pointer]:
+          - img "apartment" [ref=e18]:
+            - img [ref=e19]
+          - generic [ref=e21]: 命名空间
+        - menuitem "appstore 工作负载" [ref=e22] [cursor=pointer]:
+          - img "appstore" [ref=e23]:
+            - img [ref=e24]
+          - generic [ref=e26]: 工作负载
+        - menuitem "database 资源" [ref=e27] [cursor=pointer]:
+          - img "database" [ref=e28]:
+            - img [ref=e29]
+          - generic [ref=e31]: 资源
+        - menuitem "code YAML 中心" [ref=e32] [cursor=pointer]:
+          - img "code" [ref=e33]:
+            - img [ref=e34]
+          - generic [ref=e36]: YAML 中心
+  - generic [ref=e37]:
+    - banner [ref=e38]:
+      - generic [ref=e39]:
+        - generic [ref=e40]:
+          - heading "K8s ManyClusterManager" [level=4] [ref=e41]
+          - generic [ref=e42]:
+            - generic [ref=e43]: 面向 MVP 范围的多集群 Kubernetes 运维控制台。
+            - generic [ref=e45]: k3s-master-1
+        - generic [ref=e46]:
+          - generic [ref=e48]:
+            - img "search" [ref=e50]:
+              - img [ref=e51]
+            - textbox "搜索当前页面" [ref=e53]
+          - generic [ref=e56]:
+            - generic [ref=e58] [cursor=pointer]:
+              - generic [ref=e60]:
+                - combobox [ref=e62]
+                - generic "k3s-master-1" [ref=e63]
+              - generic:
+                - img:
+                  - img
+            - generic [ref=e65] [cursor=pointer]:
+              - generic [ref=e67]:
+                - combobox [ref=e69]
+                - generic: 选择命名空间
+              - generic:
+                - img:
+                  - img
+    - main [ref=e71]:
+      - generic [ref=e72]:
+        - generic [ref=e74]:
+          - generic [ref=e75]:
+            - heading "集群" [level=3] [ref=e76]
+            - text: 管理已连接的 Kubernetes 集群，不涉及真实集群生命周期。
+          - generic [ref=e77]:
+            - generic [ref=e79]:
+              - generic [ref=e82]:
+                - searchbox "按别名、地址、版本或标签搜索" [ref=e84]
+                - button "search" [ref=e87] [cursor=pointer]:
+                  - img "search" [ref=e89]:
+                    - img [ref=e90]
+              - generic [ref=e93]: 集群：共 1 条结果
+            - button "plus 新增集群" [ref=e95] [cursor=pointer]:
+              - img "plus" [ref=e97]:
+                - img [ref=e98]
+              - generic [ref=e101]: 新增集群
+        - generic [ref=e105]:
+          - generic [ref=e107]:
+            - generic [ref=e108]: 在线
+            - generic [ref=e110]: "1"
+          - generic [ref=e112]:
+            - generic [ref=e113]: 离线
+            - generic [ref=e115]: "0"
+          - generic [ref=e117]:
+            - generic [ref=e118]: 已停用
+            - generic [ref=e120]: "0"
+        - table [ref=e130]:
+          - rowgroup [ref=e131]:
+            - row "别名 API Server 状态 版本 节点数 命名空间数 标签 操作" [ref=e132]:
+              - columnheader "别名" [ref=e133]
+              - columnheader "API Server" [ref=e134]
+              - columnheader "状态" [ref=e135]
+              - columnheader "版本" [ref=e136]
+              - columnheader "节点数" [ref=e137]
+              - columnheader "命名空间数" [ref=e138]
+              - columnheader "标签" [ref=e139]
+              - columnheader "操作" [ref=e140]
+          - rowgroup [ref=e141]:
+            - row "k3s-master-1 https://10.211.55.8:6443 online v1.34.6+k3s1 1 4 env=remote distro=k3s eye 概览 edit 编辑 reload pause-circle 停用 stop 删除" [ref=e142]:
+              - cell "k3s-master-1" [ref=e143]
+              - cell "https://10.211.55.8:6443" [ref=e144]
+              - cell "online" [ref=e145]:
+                - generic [ref=e146]: online
+              - cell "v1.34.6+k3s1" [ref=e147]
+              - cell "1" [ref=e148]
+              - cell "4" [ref=e149]
+              - cell "env=remote distro=k3s" [ref=e150]:
+                - generic [ref=e151]:
+                  - generic [ref=e153]: env=remote
+                  - generic [ref=e155]: distro=k3s
+              - cell "eye 概览 edit 编辑 reload pause-circle 停用 stop 删除" [ref=e156]:
+                - generic [ref=e157]:
+                  - button "eye 概览" [ref=e159] [cursor=pointer]:
+                    - img "eye" [ref=e161]:
+                      - img [ref=e162]
+                    - generic [ref=e164]: 概览
+                  - button "edit 编辑" [ref=e166] [cursor=pointer]:
+                    - img "edit" [ref=e168]:
+                      - img [ref=e169]
+                    - generic [ref=e171]: 编辑
+                  - button "reload" [ref=e173] [cursor=pointer]:
+                    - img "reload" [ref=e175]:
+                      - img [ref=e176]
+                  - button "pause-circle 停用" [ref=e179] [cursor=pointer]:
+                    - img "pause-circle" [ref=e181]:
+                      - img [ref=e182]
+                    - generic [ref=e184]: 停用
+                  - button "stop 删除" [ref=e186] [cursor=pointer]:
+                    - img "stop" [ref=e188]:
+                      - img [ref=e189]
+                    - generic [ref=e191]: 删除

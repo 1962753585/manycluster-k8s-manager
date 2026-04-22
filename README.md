@@ -26,6 +26,11 @@ Lightweight multi-cluster Kubernetes web console focused on the most common `kub
 - Frontend: React 18, TypeScript, Vite, Ant Design 5, Zustand
 - Deployment: single binary + static frontend assets, Docker, Docker Compose
 
+## Implementation Note
+
+- The current backend serves frontend assets from `frontend/dist` at runtime.
+- Static asset embedding is not completed yet, so release packaging still depends on external built frontend files.
+
 ## Local Development
 
 ### Backend
@@ -44,13 +49,13 @@ go run ./cmd/server
 ```bash
 cd frontend
 npm install
-npm run build
 npm run dev
 ```
 
 ## Docker Compose
 
 ```bash
+docker compose --env-file .env.compose.example config
 cp .env.compose.example .env.compose
 docker compose --env-file .env.compose up --build
 ```
@@ -65,6 +70,13 @@ docker compose --env-file .env.compose up --build
 
 - Backend tests: `GOPROXY=https://goproxy.cn,direct go test ./...`
 - Frontend build: `npm run build`
+- Docker Compose config validation: `docker compose --env-file .env.compose.example config`
+
+Validated on `2026-04-21`:
+
+- Backend `go test ./...` passed with `GOPROXY=https://goproxy.cn,direct`.
+- Frontend production build passed with `npm run build`.
+- `docker compose config` fails without an env file by design; use `--env-file .env.compose.example` for validation or copy `.env.compose` first.
 
 ## Specification Docs
 

@@ -1,0 +1,84 @@
+- generic [ref=e4]:
+  - complementary [ref=e5]:
+    - generic [ref=e7]:
+      - generic [ref=e8]:
+        - heading "ManyCluster" [level=5] [ref=e9]
+        - generic [ref=e10]: MVP Console
+      - menu [ref=e11]:
+        - menuitem "cluster Clusters" [ref=e12] [cursor=pointer]:
+          - img "cluster" [ref=e13]:
+            - img [ref=e14]
+          - generic [ref=e16]: Clusters
+        - menuitem "apartment Namespaces" [ref=e17] [cursor=pointer]:
+          - img "apartment" [ref=e18]:
+            - img [ref=e19]
+          - generic [ref=e21]: Namespaces
+        - menuitem "appstore Workloads" [ref=e22] [cursor=pointer]:
+          - img "appstore" [ref=e23]:
+            - img [ref=e24]
+          - generic [ref=e26]: Workloads
+        - menuitem "database Resources" [ref=e27] [cursor=pointer]:
+          - img "database" [ref=e28]:
+            - img [ref=e29]
+          - generic [ref=e31]: Resources
+        - menuitem "code YAML Center" [ref=e32] [cursor=pointer]:
+          - img "code" [ref=e33]:
+            - img [ref=e34]
+          - generic [ref=e36]: YAML Center
+  - generic [ref=e37]:
+    - banner [ref=e38]:
+      - generic [ref=e39]:
+        - generic [ref=e40]:
+          - heading "K8s ManyClusterManager" [level=4] [ref=e41]
+          - generic [ref=e43]: Focused multi-cluster Kubernetes operations for the MVP scope.
+        - generic [ref=e44]:
+          - generic [ref=e46]:
+            - img "search" [ref=e48]:
+              - img [ref=e49]
+            - textbox "Search current view" [ref=e51]
+          - generic [ref=e54]:
+            - generic [ref=e56] [cursor=pointer]:
+              - generic [ref=e58]:
+                - combobox [ref=e60]
+                - generic: Select cluster
+              - generic:
+                - img:
+                  - img
+            - generic [ref=e62] [cursor=pointer]:
+              - generic [ref=e64]:
+                - combobox [ref=e66]
+                - generic: Select namespace
+              - generic:
+                - img:
+                  - img
+    - main [ref=e68]:
+      - generic [ref=e69]:
+        - generic [ref=e71]:
+          - generic [ref=e72]:
+            - heading "Clusters" [level=3] [ref=e73]
+            - text: Manage connected Kubernetes clusters without touching cluster lifecycle.
+          - generic [ref=e74]:
+            - generic [ref=e76]:
+              - generic [ref=e79]:
+                - searchbox "Search by alias, server, version, or label" [ref=e81]
+                - button "search" [ref=e84] [cursor=pointer]:
+                  - img "search" [ref=e86]:
+                    - img [ref=e87]
+              - generic [ref=e90]: "clusters: 0 results"
+            - button "plus Add cluster" [ref=e92] [cursor=pointer]:
+              - img "plus" [ref=e94]:
+                - img [ref=e95]
+              - generic [ref=e98]: Add cluster
+        - generic [ref=e102]:
+          - generic [ref=e104]:
+            - generic [ref=e105]: Online
+            - generic [ref=e107]: "0"
+          - generic [ref=e109]:
+            - generic [ref=e110]: Offline
+            - generic [ref=e112]: "0"
+          - generic [ref=e114]:
+            - generic [ref=e115]: Disabled
+            - generic [ref=e117]: "0"
+        - generic [ref=e119]:
+          - img "No data" [ref=e121]
+          - generic [ref=e133]: No clusters matched the current search.

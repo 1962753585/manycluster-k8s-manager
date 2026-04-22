@@ -18,54 +18,49 @@ type Summary struct {
 	ResourceCounts map[string]int `json:"resourceCounts"`
 }
 
+type Report struct {
+	Summary      Summary         `json:"summary"`
+	Capabilities map[string]bool `json:"capabilities"`
+}
+
 func Check(ctx context.Context, bundle *clients.Bundle) (Summary, map[string]bool, error) {
+	report, err := Inspect(ctx, bundle)
+	if err != nil {
+		return Summary{}, nil, err
+	}
+	return report.Summary, report.Capabilities, nil
+}
+
+func Inspect(ctx context.Context, bundle *clients.Bundle) (Report, error) {
+	return InspectWithChecks(ctx, bundle, DefaultCapabilityChecks())
+}
+
+func InspectWithChecks(ctx context.Context, bundle *clients.Bundle, checks []CapabilityCheck) (Report, error) {
 	serverVersion, err := bundle.Discovery.ServerVersion()
 	if err != nil {
-		return Summary{}, nil, fmt.Errorf("read server version: %w", err)
+		return Report{}, fmt.Errorf("read server version: %w", err)
 	}
 	nodes, err := bundle.Typed.CoreV1().Nodes().List(ctx, metav1.ListOptions{Limit: 500})
 	if err != nil {
-		return Summary{}, nil, fmt.Errorf("list nodes: %w", err)
+		return Report{}, fmt.Errorf("list nodes: %w", err)
 	}
 	namespaces, err := bundle.Typed.CoreV1().Namespaces().List(ctx, metav1.ListOptions{Limit: 1000})
 	if err != nil {
-		return Summary{}, nil, fmt.Errorf("list namespaces: %w", err)
+		return Report{}, fmt.Errorf("list namespaces: %w", err)
 	}
 
-	resourceCounts := map[string]int{}
-	if pods, err := bundle.Typed.CoreV1().Pods("").List(ctx, metav1.ListOptions{Limit: 1000}); err == nil {
-		resourceCounts["pods"] = len(pods.Items)
-	}
-	if items, err := bundle.Typed.AppsV1().Deployments("").List(ctx, metav1.ListOptions{Limit: 1000}); err == nil {
-		resourceCounts["deployments"] = len(items.Items)
-	}
-	if items, err := bundle.Typed.AppsV1().StatefulSets("").List(ctx, metav1.ListOptions{Limit: 1000}); err == nil {
-		resourceCounts["statefulSets"] = len(items.Items)
-	}
-	if items, err := bundle.Typed.AppsV1().DaemonSets("").List(ctx, metav1.ListOptions{Limit: 1000}); err == nil {
-		resourceCounts["daemonSets"] = len(items.Items)
-	}
+	resourceCounts := collectResourceCounts(ctx, bundle)
+	capabilities := collectCapabilities(ctx, bundle, checks)
 
-	capabilities := map[string]bool{
-		"clusterList":      subjectAccess(ctx, bundle, "", "", "list", "namespaces"),
-		"namespaceCreate":  subjectAccess(ctx, bundle, "", "", "create", "namespaces"),
-		"workloadUpdate":   subjectAccess(ctx, bundle, "apps", "*", "update", "deployments"),
-		"workloadDelete":   subjectAccess(ctx, bundle, "apps", "*", "delete", "deployments"),
-		"yamlApply":        subjectAccess(ctx, bundle, "", "*", "create", "configmaps"),
-		"resourceRead":     subjectAccess(ctx, bundle, "", "*", "list", "pods"),
-		"logStreamRead":    subjectAccess(ctx, bundle, "", "*", "get", "pods/log"),
-		"serviceManage":    subjectAccess(ctx, bundle, "", "*", "list", "services"),
-		"configMapManage":  subjectAccess(ctx, bundle, "", "*", "list", "configmaps"),
-		"secretManage":     subjectAccess(ctx, bundle, "", "*", "list", "secrets"),
-		"persistentClaims": subjectAccess(ctx, bundle, "", "*", "list", "persistentvolumeclaims"),
-	}
-
-	return Summary{
-		Version:        serverVersion.GitVersion,
-		NodeCount:      len(nodes.Items),
-		NamespaceCount: len(namespaces.Items),
-		ResourceCounts: resourceCounts,
-	}, capabilities, nil
+	return Report{
+		Summary: Summary{
+			Version:        serverVersion.GitVersion,
+			NodeCount:      len(nodes.Items),
+			NamespaceCount: len(namespaces.Items),
+			ResourceCounts: resourceCounts,
+		},
+		Capabilities: capabilities,
+	}, nil
 }
 
 func subjectAccess(ctx context.Context, bundle *clients.Bundle, group, namespace, verb, resource string) bool {
@@ -83,6 +78,42 @@ func subjectAccess(ctx context.Context, bundle *clients.Bundle, group, namespace
 		return false
 	}
 	return review.Status.Allowed
+}
+
+func collectCapabilities(ctx context.Context, bundle *clients.Bundle, checks []CapabilityCheck) map[string]bool {
+	capabilities := make(map[string]bool, len(checks))
+	for _, check := range checks {
+		capabilities[check.Key] = subjectAccess(ctx, bundle, check.Group, check.Namespace, check.Verb, check.Resource)
+	}
+	return capabilities
+}
+
+func collectResourceCounts(ctx context.Context, bundle *clients.Bundle) map[string]int {
+	resourceCounts := map[string]int{}
+
+	if pods, err := bundle.Typed.CoreV1().Pods("").List(ctx, metav1.ListOptions{Limit: 1000}); err == nil {
+		resourceCounts["pods"] = len(pods.Items)
+	}
+	if items, err := bundle.Typed.AppsV1().Deployments("").List(ctx, metav1.ListOptions{Limit: 1000}); err == nil {
+		resourceCounts["deployments"] = len(items.Items)
+	}
+	if items, err := bundle.Typed.AppsV1().StatefulSets("").List(ctx, metav1.ListOptions{Limit: 1000}); err == nil {
+		resourceCounts["statefulSets"] = len(items.Items)
+	}
+	if items, err := bundle.Typed.AppsV1().DaemonSets("").List(ctx, metav1.ListOptions{Limit: 1000}); err == nil {
+		resourceCounts["daemonSets"] = len(items.Items)
+	}
+	if items, err := bundle.Typed.BatchV1().Jobs("").List(ctx, metav1.ListOptions{Limit: 1000}); err == nil {
+		resourceCounts["jobs"] = len(items.Items)
+	}
+	if items, err := bundle.Typed.BatchV1().CronJobs("").List(ctx, metav1.ListOptions{Limit: 1000}); err == nil {
+		resourceCounts["cronJobs"] = len(items.Items)
+	}
+	if items, err := bundle.Typed.CoreV1().Services("").List(ctx, metav1.ListOptions{Limit: 1000}); err == nil {
+		resourceCounts["services"] = len(items.Items)
+	}
+
+	return resourceCounts
 }
 
 func TimeoutContext(parent context.Context) (context.Context, context.CancelFunc) {

@@ -35,11 +35,11 @@ async function fallback<T>(request: () => Promise<T>, mock: T): Promise<T> {
 }
 
 export const yamlService = {
-  applyYaml(payload: ApplyYamlPayload) {
+  applyYaml(payload: ApplyYamlPayload): Promise<YamlApplyResult> {
     return fallback(
       async () => {
         const { data } = await client.post<{ data: { results: Array<{ kind: string; name: string; action: string }> } }>(
-          `/clusters/${payload.clusterId}/yaml:apply?namespace=${payload.namespace ?? ""}`,
+          `/clusters/${payload.clusterId}/yaml/apply?namespace=${payload.namespace ?? ""}`,
           payload.yaml,
           {
             headers: {

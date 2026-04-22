@@ -113,6 +113,20 @@
   - Separate frontend and backend deployment in MVP: rejected because the user
     explicitly prefers a single-binary delivery model.
 
+## Decision 11: Docker Compose standalone deployment
+
+- **Decision**: Provide a `docker-compose.yml` that runs the single backend
+  binary container, mounts a persistent data volume for SQLite, injects
+  encryption configuration through environment variables or env files, and
+  exposes one HTTP entrypoint.
+- **Rationale**: This gives users a reproducible standalone deployment path
+  without changing the MVP architecture or introducing extra runtime services.
+- **Alternatives considered**:
+  - Support only raw `docker run`: rejected because it is less repeatable and
+    harder to document for operators.
+  - Add separate containers for frontend and backend in MVP: rejected because it
+    complicates deployment without adding user value.
+
 ## Decision 10: Database usage boundary
 
 - **Decision**: Persist only platform-owned data: cluster definitions, encrypted

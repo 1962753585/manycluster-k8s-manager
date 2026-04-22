@@ -22,7 +22,7 @@ export function YamlImportButton({ onLoaded }: Props) {
         input.click();
       }}
     >
-      Import YAML
+      导入 YAML
     </Button>
   );
 }

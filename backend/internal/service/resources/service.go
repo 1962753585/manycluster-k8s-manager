@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
-	"sort"
+	"fmt"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -12,10 +12,12 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/util/intstr"
 
 	"github.com/lixin/k8s-manyclustermanager/backend/internal/cluster/registry"
+	"github.com/lixin/k8s-manyclustermanager/backend/internal/kubernetes/clients"
+	k8sresources "github.com/lixin/k8s-manyclustermanager/backend/internal/kubernetes/resources"
 	"github.com/lixin/k8s-manyclustermanager/backend/internal/kubernetes/yamlapply"
+	"github.com/lixin/k8s-manyclustermanager/backend/internal/service/support"
 )
 
 type Service struct {
@@ -73,7 +75,7 @@ func NewService(reg *registry.Registry) *Service {
 }
 
 func (s *Service) ListConfigMaps(ctx context.Context, clusterID, namespace, search string) ([]map[string]any, error) {
-	bundle, err := s.registry.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "list configmaps")
 	if err != nil {
 		return nil, err
 	}
@@ -91,8 +93,8 @@ func (s *Service) ListConfigMaps(ctx context.Context, clusterID, namespace, sear
 			"namespace":   item.Namespace,
 			"labels":      item.Labels,
 			"annotations": item.Annotations,
-			"dataKeys":    sortedKeys(item.Data),
-			"binaryKeys":  sortedKeys(item.BinaryData),
+			"dataKeys":    k8sresources.SortedKeys(item.Data),
+			"binaryKeys":  k8sresources.SortedKeys(item.BinaryData),
 			"createdAt":   item.CreationTimestamp.UTC(),
 		})
 	}
@@ -100,7 +102,7 @@ func (s *Service) ListConfigMaps(ctx context.Context, clusterID, namespace, sear
 }
 
 func (s *Service) GetConfigMap(ctx context.Context, clusterID, namespace, name string) (map[string]any, error) {
-	bundle, err := s.registry.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "get configmap")
 	if err != nil {
 		return nil, err
 	}
@@ -114,13 +116,16 @@ func (s *Service) GetConfigMap(ctx context.Context, clusterID, namespace, name s
 		"labels":      item.Labels,
 		"annotations": item.Annotations,
 		"data":        item.Data,
-		"binaryData":  encodeBinaryData(item.BinaryData),
+		"binaryData":  k8sresources.EncodeBinaryData(item.BinaryData),
 		"createdAt":   item.CreationTimestamp.UTC(),
 	}, nil
 }
 
 func (s *Service) UpsertConfigMap(ctx context.Context, clusterID string, payload ConfigMapPayload) (*corev1.ConfigMap, error) {
-	bundle, err := s.registry.Resolve(ctx, clusterID)
+	if err := validateConfigMapPayload(payload); err != nil {
+		return nil, err
+	}
+	bundle, err := s.resolveCompatible(ctx, clusterID, "upsert configmap")
 	if err != nil {
 		return nil, err
 	}
@@ -132,7 +137,7 @@ func (s *Service) UpsertConfigMap(ctx context.Context, clusterID string, payload
 			Annotations: payload.Annotations,
 		},
 		Data:       payload.Data,
-		BinaryData: decodeBinaryData(payload.BinaryData),
+		BinaryData: k8sresources.DecodeBinaryData(payload.BinaryData),
 	}
 	current, err := bundle.Typed.CoreV1().ConfigMaps(payload.Namespace).Get(ctx, payload.Name, metav1.GetOptions{})
 	if apierrors.IsNotFound(err) {
@@ -146,7 +151,7 @@ func (s *Service) UpsertConfigMap(ctx context.Context, clusterID string, payload
 }
 
 func (s *Service) DeleteConfigMap(ctx context.Context, clusterID, namespace, name string) error {
-	bundle, err := s.registry.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "delete configmap")
 	if err != nil {
 		return err
 	}
@@ -154,7 +159,7 @@ func (s *Service) DeleteConfigMap(ctx context.Context, clusterID, namespace, nam
 }
 
 func (s *Service) ListSecrets(ctx context.Context, clusterID, namespace, search string) ([]map[string]any, error) {
-	bundle, err := s.registry.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "list secrets")
 	if err != nil {
 		return nil, err
 	}
@@ -173,7 +178,7 @@ func (s *Service) ListSecrets(ctx context.Context, clusterID, namespace, search 
 			"type":        string(item.Type),
 			"labels":      item.Labels,
 			"annotations": item.Annotations,
-			"dataKeys":    sortedKeys(item.Data),
+			"dataKeys":    k8sresources.SortedKeys(item.Data),
 			"createdAt":   item.CreationTimestamp.UTC(),
 		})
 	}
@@ -181,7 +186,7 @@ func (s *Service) ListSecrets(ctx context.Context, clusterID, namespace, search 
 }
 
 func (s *Service) GetSecret(ctx context.Context, clusterID, namespace, name string, reveal bool) (map[string]any, error) {
-	bundle, err := s.registry.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "get secret")
 	if err != nil {
 		return nil, err
 	}
@@ -209,7 +214,10 @@ func (s *Service) GetSecret(ctx context.Context, clusterID, namespace, name stri
 }
 
 func (s *Service) UpsertSecret(ctx context.Context, clusterID string, payload SecretPayload) (*corev1.Secret, error) {
-	bundle, err := s.registry.Resolve(ctx, clusterID)
+	if err := validateSecretPayload(payload); err != nil {
+		return nil, err
+	}
+	bundle, err := s.resolveCompatible(ctx, clusterID, "upsert secret")
 	if err != nil {
 		return nil, err
 	}
@@ -239,7 +247,7 @@ func (s *Service) UpsertSecret(ctx context.Context, clusterID string, payload Se
 }
 
 func (s *Service) DeleteSecret(ctx context.Context, clusterID, namespace, name string) error {
-	bundle, err := s.registry.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "delete secret")
 	if err != nil {
 		return err
 	}
@@ -247,7 +255,7 @@ func (s *Service) DeleteSecret(ctx context.Context, clusterID, namespace, name s
 }
 
 func (s *Service) ListServices(ctx context.Context, clusterID, namespace, search string) ([]map[string]any, error) {
-	bundle, err := s.registry.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "list services")
 	if err != nil {
 		return nil, err
 	}
@@ -265,7 +273,7 @@ func (s *Service) ListServices(ctx context.Context, clusterID, namespace, search
 			"namespace":   item.Namespace,
 			"type":        item.Spec.Type,
 			"clusterIP":   item.Spec.ClusterIP,
-			"externalIPs": serviceExternalIPs(item),
+			"externalIPs": k8sresources.ServiceExternalIPs(item),
 			"ports":       item.Spec.Ports,
 			"selector":    item.Spec.Selector,
 			"createdAt":   item.CreationTimestamp.UTC(),
@@ -275,7 +283,7 @@ func (s *Service) ListServices(ctx context.Context, clusterID, namespace, search
 }
 
 func (s *Service) GetService(ctx context.Context, clusterID, namespace, name string) (map[string]any, error) {
-	bundle, err := s.registry.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "get service")
 	if err != nil {
 		return nil, err
 	}
@@ -292,18 +300,21 @@ func (s *Service) GetService(ctx context.Context, clusterID, namespace, name str
 		"namespace":   item.Namespace,
 		"type":        item.Spec.Type,
 		"clusterIP":   item.Spec.ClusterIP,
-		"externalIPs": serviceExternalIPs(*item),
+		"externalIPs": k8sresources.ServiceExternalIPs(*item),
 		"ports":       item.Spec.Ports,
 		"selector":    item.Spec.Selector,
 		"labels":      item.Labels,
 		"annotations": item.Annotations,
-		"endpoints":   summarizeEndpoints(endpoints),
+		"endpoints":   k8sresources.SummarizeEndpoints(endpoints),
 		"createdAt":   item.CreationTimestamp.UTC(),
 	}, nil
 }
 
 func (s *Service) UpsertService(ctx context.Context, clusterID string, payload ServicePayload) (*corev1.Service, error) {
-	bundle, err := s.registry.Resolve(ctx, clusterID)
+	if err := validateServicePayload(payload); err != nil {
+		return nil, err
+	}
+	bundle, err := s.resolveCompatible(ctx, clusterID, "upsert service")
 	if err != nil {
 		return nil, err
 	}
@@ -342,7 +353,7 @@ func (s *Service) UpsertService(ctx context.Context, clusterID string, payload S
 }
 
 func (s *Service) DeleteService(ctx context.Context, clusterID, namespace, name string) error {
-	bundle, err := s.registry.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "delete service")
 	if err != nil {
 		return err
 	}
@@ -350,7 +361,7 @@ func (s *Service) DeleteService(ctx context.Context, clusterID, namespace, name 
 }
 
 func (s *Service) ListPVCs(ctx context.Context, clusterID, namespace, search string) ([]map[string]any, error) {
-	bundle, err := s.registry.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "list pvc")
 	if err != nil {
 		return nil, err
 	}
@@ -362,7 +373,7 @@ func (s *Service) ListPVCs(ctx context.Context, clusterID, namespace, search str
 	if err != nil {
 		return nil, err
 	}
-	claimPods := indexPVCUsage(pods.Items)
+	claimPods := k8sresources.IndexPVCUsage(pods.Items)
 	result := make([]map[string]any, 0, len(pvcs.Items))
 	for _, item := range pvcs.Items {
 		if !matchesSearch(item.Name, search) {
@@ -387,7 +398,7 @@ func (s *Service) ListPVCs(ctx context.Context, clusterID, namespace, search str
 }
 
 func (s *Service) GetPVC(ctx context.Context, clusterID, namespace, name string) (map[string]any, error) {
-	bundle, err := s.registry.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "get pvc")
 	if err != nil {
 		return nil, err
 	}
@@ -411,13 +422,16 @@ func (s *Service) GetPVC(ctx context.Context, clusterID, namespace, name string)
 		"storageClass": storageClass,
 		"accessModes":  item.Spec.AccessModes,
 		"volumeName":   item.Spec.VolumeName,
-		"pods":         indexPVCUsage(pods.Items)[item.Name],
+		"pods":         k8sresources.IndexPVCUsage(pods.Items)[item.Name],
 		"createdAt":    item.CreationTimestamp.UTC(),
 	}, nil
 }
 
 func (s *Service) CreatePVC(ctx context.Context, clusterID string, req PVCRequest) (*corev1.PersistentVolumeClaim, error) {
-	bundle, err := s.registry.Resolve(ctx, clusterID)
+	if err := validatePVCRequest(req); err != nil {
+		return nil, err
+	}
+	bundle, err := s.resolveCompatible(ctx, clusterID, "create pvc")
 	if err != nil {
 		return nil, err
 	}
@@ -433,7 +447,7 @@ func (s *Service) CreatePVC(ctx context.Context, clusterID string, req PVCReques
 			Annotations: req.Annotations,
 		},
 		Spec: corev1.PersistentVolumeClaimSpec{
-			AccessModes:      req.AccessModes,
+			AccessModes:      defaultPVCAccessModes(req.AccessModes),
 			StorageClassName: req.StorageClassName,
 			Resources: corev1.VolumeResourceRequirements{
 				Requests: corev1.ResourceList{
@@ -446,7 +460,7 @@ func (s *Service) CreatePVC(ctx context.Context, clusterID string, req PVCReques
 }
 
 func (s *Service) DeletePVC(ctx context.Context, clusterID, namespace, name string) error {
-	bundle, err := s.registry.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "delete pvc")
 	if err != nil {
 		return err
 	}
@@ -454,11 +468,19 @@ func (s *Service) DeletePVC(ctx context.Context, clusterID, namespace, name stri
 }
 
 func (s *Service) ApplyYAML(ctx context.Context, clusterID, defaultNamespace string, content []byte) ([]yamlapply.Result, error) {
-	bundle, err := s.registry.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "apply yaml")
 	if err != nil {
 		return nil, err
 	}
 	return yamlapply.Apply(ctx, bundle, defaultNamespace, content)
+}
+
+func (s *Service) ValidateYAML(ctx context.Context, clusterID, defaultNamespace string, content []byte) ([]yamlapply.ValidationResult, error) {
+	bundle, err := s.resolveCompatible(ctx, clusterID, "validate yaml")
+	if err != nil {
+		return nil, err
+	}
+	return yamlapply.Validate(ctx, bundle, defaultNamespace, content)
 }
 
 func (s *Service) FormatYAML(content []byte) (string, error) {
@@ -474,7 +496,7 @@ func (s *Service) FormatYAML(content []byte) (string, error) {
 }
 
 func (s *Service) ExportYAML(ctx context.Context, clusterID, namespace, kind, name string) (string, error) {
-	bundle, err := s.registry.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "export yaml")
 	if err != nil {
 		return "", err
 	}
@@ -496,123 +518,80 @@ func matchesSearch(name, search string) bool {
 	return strings.Contains(strings.ToLower(name), strings.ToLower(strings.TrimSpace(search)))
 }
 
-func sortedKeys[T any](values map[string]T) []string {
-	keys := make([]string, 0, len(values))
-	for key := range values {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	return keys
-}
-
-func encodeBinaryData(values map[string][]byte) map[string]string {
-	result := make(map[string]string, len(values))
-	for key, value := range values {
-		result[key] = base64.StdEncoding.EncodeToString(value)
-	}
-	return result
-}
-
-func decodeBinaryData(values map[string]string) map[string][]byte {
-	result := make(map[string][]byte, len(values))
-	for key, value := range values {
-		decoded, err := base64.StdEncoding.DecodeString(value)
-		if err != nil {
-			result[key] = []byte(value)
-			continue
-		}
-		result[key] = decoded
-	}
-	return result
-}
-
-func indexPVCUsage(pods []corev1.Pod) map[string][]string {
-	result := map[string][]string{}
-	for _, pod := range pods {
-		for _, volume := range pod.Spec.Volumes {
-			if volume.PersistentVolumeClaim == nil {
-				continue
-			}
-			claimName := volume.PersistentVolumeClaim.ClaimName
-			result[claimName] = append(result[claimName], pod.Name)
-		}
-	}
-	for claim := range result {
-		sort.Strings(result[claim])
-	}
-	return result
-}
-
 func resourceQuantity(value string) (resource.Quantity, error) {
 	return resource.ParseQuantity(value)
 }
 
 func buildServicePorts(ports []ServicePortSpec) []corev1.ServicePort {
-	result := make([]corev1.ServicePort, 0, len(ports))
+	inputs := make([]k8sresources.ServicePortInput, 0, len(ports))
 	for _, port := range ports {
-		protocol := corev1.ProtocolTCP
-		if port.Protocol != "" {
-			protocol = corev1.Protocol(port.Protocol)
-		}
-		servicePort := corev1.ServicePort{
+		inputs = append(inputs, k8sresources.ServicePortInput{
 			Name:       port.Name,
-			Protocol:   protocol,
+			Protocol:   port.Protocol,
 			Port:       port.Port,
-			TargetPort: intstrFromInt32(defaultInt32(port.TargetPort, port.Port)),
-		}
-		if port.NodePort > 0 {
-			servicePort.NodePort = port.NodePort
-		}
-		result = append(result, servicePort)
+			TargetPort: port.TargetPort,
+			NodePort:   port.NodePort,
+		})
 	}
-	return result
+	return k8sresources.BuildServicePorts(inputs)
 }
 
-func serviceExternalIPs(item corev1.Service) []string {
-	result := append([]string{}, item.Spec.ExternalIPs...)
-	for _, ingress := range item.Status.LoadBalancer.Ingress {
-		if ingress.IP != "" {
-			result = append(result, ingress.IP)
-		}
-		if ingress.Hostname != "" {
-			result = append(result, ingress.Hostname)
-		}
+func validateConfigMapPayload(payload ConfigMapPayload) error {
+	if err := k8sresources.ValidateObjectIdentity(payload.Name, payload.Namespace, "configmap"); err != nil {
+		return err
 	}
-	return result
+	return k8sresources.ValidateMetadataMaps(payload.Labels, payload.Annotations)
 }
 
-func summarizeEndpoints(endpoints *corev1.Endpoints) []map[string]any {
-	if endpoints == nil {
-		return nil
+func validateSecretPayload(payload SecretPayload) error {
+	if err := k8sresources.ValidateObjectIdentity(payload.Name, payload.Namespace, "secret"); err != nil {
+		return err
 	}
-	items := make([]map[string]any, 0)
-	for _, subset := range endpoints.Subsets {
-		for _, address := range subset.Addresses {
-			entry := map[string]any{
-				"ip": address.IP,
-			}
-			if address.NodeName != nil {
-				entry["nodeName"] = *address.NodeName
-			}
-			if address.TargetRef != nil {
-				entry["targetRef"] = map[string]any{
-					"kind": address.TargetRef.Kind,
-					"name": address.TargetRef.Name,
-				}
-			}
-			items = append(items, entry)
+	return k8sresources.ValidateMetadataMaps(payload.Labels, payload.Annotations)
+}
+
+func validateServicePayload(payload ServicePayload) error {
+	if err := k8sresources.ValidateObjectIdentity(payload.Name, payload.Namespace, "service"); err != nil {
+		return err
+	}
+	if len(payload.Ports) == 0 {
+		return fmt.Errorf("service ports are required")
+	}
+	for _, port := range payload.Ports {
+		if port.Port <= 0 {
+			return fmt.Errorf("service port must be greater than zero")
 		}
 	}
-	return items
+	return k8sresources.ValidateMetadataMaps(payload.Labels, payload.Annotations)
 }
 
-func defaultInt32(value, fallback int32) int32 {
-	if value == 0 {
-		return fallback
+func validatePVCRequest(req PVCRequest) error {
+	if err := k8sresources.ValidateObjectIdentity(req.Name, req.Namespace, "persistentvolumeclaim"); err != nil {
+		return err
 	}
-	return value
+	if strings.TrimSpace(req.RequestedStorage) == "" {
+		return fmt.Errorf("requestedStorage is required")
+	}
+	if _, err := resourceQuantity(req.RequestedStorage); err != nil {
+		return fmt.Errorf("invalid requestedStorage: %w", err)
+	}
+	return k8sresources.ValidateMetadataMaps(req.Labels, req.Annotations)
 }
 
-func intstrFromInt32(value int32) intstr.IntOrString {
-	return intstr.FromInt(int(value))
+func defaultPVCAccessModes(modes []corev1.PersistentVolumeAccessMode) []corev1.PersistentVolumeAccessMode {
+	if len(modes) == 0 {
+		return []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce}
+	}
+	return modes
+}
+
+func (s *Service) resolveCompatible(ctx context.Context, clusterID, operation string) (*clients.Bundle, error) {
+	bundle, err := s.registry.Resolve(ctx, clusterID)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := support.EnsureSupportedCluster(ctx, bundle, operation); err != nil {
+		return nil, err
+	}
+	return bundle, nil
 }

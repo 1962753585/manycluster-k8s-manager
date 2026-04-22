@@ -77,8 +77,8 @@ func New(
 		api.DELETE("/clusters/:clusterId/namespaces/:namespace/secrets/:name", resourcesHandler.DeleteSecret)
 		api.GET("/clusters/:clusterId/namespaces/:namespace/resources/:name/export", resourcesHandler.ExportYAML)
 
-		api.POST("/clusters/:clusterId/yaml:apply", yamlHandler.Apply)
-		api.POST("/clusters/:clusterId/yaml:format", yamlHandler.Format)
+		api.POST("/clusters/:clusterId/yaml/apply", yamlHandler.Apply)
+		api.POST("/clusters/:clusterId/yaml/format", yamlHandler.Format)
 	}
 
 	if serveFrontend(engine, frontendDist) {
@@ -103,9 +103,23 @@ func serveFrontend(engine *gin.Engine, frontendDist string) bool {
 		return false
 	}
 
-	engine.StaticFS("/", http.Dir(frontendDist))
+	assetsPath := filepath.Join(frontendDist, "assets")
+	if info, err := os.Stat(assetsPath); err == nil && info.IsDir() {
+		engine.StaticFS("/assets", http.Dir(assetsPath))
+	}
 	engine.NoRoute(func(c *gin.Context) {
 		if c.Request.Method != http.MethodGet || len(c.Errors) > 0 {
+			response.Fail(c, http.StatusNotFound, "not_found", "route not found", nil)
+			return
+		}
+		if c.Request.URL.Path == "/favicon.ico" {
+			faviconPath := filepath.Join(frontendDist, "favicon.ico")
+			if _, err := os.Stat(faviconPath); err == nil {
+				c.File(faviconPath)
+				return
+			}
+		}
+		if filepath.Ext(c.Request.URL.Path) != "" {
 			response.Fail(c, http.StatusNotFound, "not_found", "route not found", nil)
 			return
 		}

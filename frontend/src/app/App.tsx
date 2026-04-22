@@ -5,8 +5,8 @@ import { AppRouter } from "../router";
 import { AppShellHeader } from "../components/layout/AppShellHeader";
 import { AppShellSidebar } from "../components/layout/AppShellSidebar";
 import { AppLoadingBar } from "../components/feedback/AppLoadingBar";
-import { OperationMessageHost } from "../components/feedback/OperationMessageHost";
 import { OperationResultDrawer } from "../components/feedback/OperationResultDrawer";
+import { OperationToastHost } from "../features/platform/components/OperationToastHost";
 import { useContextRefresh } from "../hooks/useContextRefresh";
 import { clusterService } from "../services/cluster-service";
 import { namespaceService } from "../services/namespace-service";
@@ -93,7 +93,7 @@ export function App() {
               <AppRouter />
             </Content>
           </Layout>
-          <OperationMessageHost />
+          <OperationToastHost />
           <OperationResultDrawer />
         </Layout>
       </AntApp>

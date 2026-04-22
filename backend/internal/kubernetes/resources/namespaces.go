@@ -73,13 +73,14 @@ func ListNamespaces(ctx context.Context, client kubernetes.Interface) ([]Namespa
 		return nil, fmt.Errorf("list namespaces: %w", err)
 	}
 
+	counts, err := namespaceResourceCounts(ctx, client)
+	if err != nil {
+		return nil, err
+	}
+
 	summaries := make([]NamespaceSummary, 0, len(list.Items))
 	for _, item := range list.Items {
-		summary, err := summarizeNamespace(ctx, client, item)
-		if err != nil {
-			return nil, err
-		}
-		summaries = append(summaries, summary)
+		summaries = append(summaries, summarizeNamespace(item, counts[item.Name]))
 	}
 
 	sort.Slice(summaries, func(i, j int) bool {
@@ -94,10 +95,11 @@ func GetNamespaceOverview(ctx context.Context, client kubernetes.Interface, dyna
 		return NamespaceOverview{}, fmt.Errorf("get namespace %s: %w", namespace, err)
 	}
 
-	summary, err := summarizeNamespace(ctx, client, *ns)
+	summaryCounts, err := namespaceCountsFor(ctx, client, namespace)
 	if err != nil {
 		return NamespaceOverview{}, err
 	}
+	summary := summarizeNamespace(*ns, summaryCounts)
 
 	quotas, err := listQuotaSummaries(ctx, client, namespace)
 	if err != nil {
@@ -139,7 +141,11 @@ func CreateNamespace(ctx context.Context, client kubernetes.Interface, name stri
 	if err != nil {
 		return NamespaceSummary{}, fmt.Errorf("create namespace %s: %w", name, err)
 	}
-	return summarizeNamespace(ctx, client, *created)
+	counts, err := namespaceCountsFor(ctx, client, created.Name)
+	if err != nil {
+		return NamespaceSummary{}, err
+	}
+	return summarizeNamespace(*created, counts), nil
 }
 
 func UpdateNamespace(ctx context.Context, client kubernetes.Interface, name string, labels, annotations map[string]string) (NamespaceSummary, error) {
@@ -154,7 +160,11 @@ func UpdateNamespace(ctx context.Context, client kubernetes.Interface, name stri
 	if err != nil {
 		return NamespaceSummary{}, fmt.Errorf("update namespace %s: %w", name, err)
 	}
-	return summarizeNamespace(ctx, client, *updated)
+	counts, err := namespaceCountsFor(ctx, client, updated.Name)
+	if err != nil {
+		return NamespaceSummary{}, err
+	}
+	return summarizeNamespace(*updated, counts), nil
 }
 
 func DeleteNamespace(ctx context.Context, client kubernetes.Interface, name string) error {
@@ -164,48 +174,7 @@ func DeleteNamespace(ctx context.Context, client kubernetes.Interface, name stri
 	return nil
 }
 
-func summarizeNamespace(ctx context.Context, client kubernetes.Interface, namespace corev1.Namespace) (NamespaceSummary, error) {
-	pods, err := client.CoreV1().Pods(namespace.Name).List(ctx, metav1.ListOptions{})
-	if err != nil {
-		return NamespaceSummary{}, fmt.Errorf("list pods in namespace %s: %w", namespace.Name, err)
-	}
-	services, err := client.CoreV1().Services(namespace.Name).List(ctx, metav1.ListOptions{})
-	if err != nil {
-		return NamespaceSummary{}, fmt.Errorf("list services in namespace %s: %w", namespace.Name, err)
-	}
-	deployments, err := client.AppsV1().Deployments(namespace.Name).List(ctx, metav1.ListOptions{})
-	if err != nil {
-		return NamespaceSummary{}, fmt.Errorf("list deployments in namespace %s: %w", namespace.Name, err)
-	}
-	statefulSets, err := client.AppsV1().StatefulSets(namespace.Name).List(ctx, metav1.ListOptions{})
-	if err != nil {
-		return NamespaceSummary{}, fmt.Errorf("list statefulsets in namespace %s: %w", namespace.Name, err)
-	}
-	daemonSets, err := client.AppsV1().DaemonSets(namespace.Name).List(ctx, metav1.ListOptions{})
-	if err != nil {
-		return NamespaceSummary{}, fmt.Errorf("list daemonsets in namespace %s: %w", namespace.Name, err)
-	}
-	jobs, err := client.BatchV1().Jobs(namespace.Name).List(ctx, metav1.ListOptions{})
-	if err != nil {
-		return NamespaceSummary{}, fmt.Errorf("list jobs in namespace %s: %w", namespace.Name, err)
-	}
-	cronJobs, err := client.BatchV1().CronJobs(namespace.Name).List(ctx, metav1.ListOptions{})
-	if err != nil {
-		return NamespaceSummary{}, fmt.Errorf("list cronjobs in namespace %s: %w", namespace.Name, err)
-	}
-	configMaps, err := client.CoreV1().ConfigMaps(namespace.Name).List(ctx, metav1.ListOptions{})
-	if err != nil {
-		return NamespaceSummary{}, fmt.Errorf("list configmaps in namespace %s: %w", namespace.Name, err)
-	}
-	secrets, err := client.CoreV1().Secrets(namespace.Name).List(ctx, metav1.ListOptions{})
-	if err != nil {
-		return NamespaceSummary{}, fmt.Errorf("list secrets in namespace %s: %w", namespace.Name, err)
-	}
-	pvcs, err := client.CoreV1().PersistentVolumeClaims(namespace.Name).List(ctx, metav1.ListOptions{})
-	if err != nil {
-		return NamespaceSummary{}, fmt.Errorf("list pvcs in namespace %s: %w", namespace.Name, err)
-	}
-
+func summarizeNamespace(namespace corev1.Namespace, counts namespaceCounts) NamespaceSummary {
 	return NamespaceSummary{
 		Name:               namespace.Name,
 		Status:             string(namespace.Status.Phase),
@@ -213,17 +182,220 @@ func summarizeNamespace(ctx context.Context, client kubernetes.Interface, namesp
 		Annotations:        namespace.Annotations,
 		CreatedAt:          namespace.CreationTimestamp.Time.UTC(),
 		ResourceVersion:    namespace.ResourceVersion,
-		PodCount:           len(pods.Items),
-		ServiceCount:       len(services.Items),
-		DeploymentCount:    len(deployments.Items),
-		StatefulSetCount:   len(statefulSets.Items),
-		DaemonSetCount:     len(daemonSets.Items),
-		JobCount:           len(jobs.Items),
-		CronJobCount:       len(cronJobs.Items),
-		ConfigMapCount:     len(configMaps.Items),
-		SecretCount:        len(secrets.Items),
-		PersistentPVCCount: len(pvcs.Items),
-	}, nil
+		PodCount:           counts.Pods,
+		ServiceCount:       counts.Services,
+		DeploymentCount:    counts.Deployments,
+		StatefulSetCount:   counts.StatefulSets,
+		DaemonSetCount:     counts.DaemonSets,
+		JobCount:           counts.Jobs,
+		CronJobCount:       counts.CronJobs,
+		ConfigMapCount:     counts.ConfigMaps,
+		SecretCount:        counts.Secrets,
+		PersistentPVCCount: counts.PVCs,
+	}
+}
+
+type namespaceCounts struct {
+	Pods         int
+	Services     int
+	Deployments  int
+	StatefulSets int
+	DaemonSets   int
+	Jobs         int
+	CronJobs     int
+	ConfigMaps   int
+	Secrets      int
+	PVCs         int
+}
+
+func namespaceCountsFor(ctx context.Context, client kubernetes.Interface, namespace string) (namespaceCounts, error) {
+	counts := map[string]namespaceCounts{}
+
+	pods, err := client.CoreV1().Pods(namespace).List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return namespaceCounts{}, fmt.Errorf("list pods in namespace %s: %w", namespace, err)
+	}
+	counts[namespace] = namespaceCounts{Pods: len(pods.Items)}
+
+	services, err := client.CoreV1().Services(namespace).List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return namespaceCounts{}, fmt.Errorf("list services in namespace %s: %w", namespace, err)
+	}
+	current := counts[namespace]
+	current.Services = len(services.Items)
+	counts[namespace] = current
+
+	deployments, err := client.AppsV1().Deployments(namespace).List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return namespaceCounts{}, fmt.Errorf("list deployments in namespace %s: %w", namespace, err)
+	}
+	current = counts[namespace]
+	current.Deployments = len(deployments.Items)
+	counts[namespace] = current
+
+	statefulSets, err := client.AppsV1().StatefulSets(namespace).List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return namespaceCounts{}, fmt.Errorf("list statefulsets in namespace %s: %w", namespace, err)
+	}
+	current = counts[namespace]
+	current.StatefulSets = len(statefulSets.Items)
+	counts[namespace] = current
+
+	daemonSets, err := client.AppsV1().DaemonSets(namespace).List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return namespaceCounts{}, fmt.Errorf("list daemonsets in namespace %s: %w", namespace, err)
+	}
+	current = counts[namespace]
+	current.DaemonSets = len(daemonSets.Items)
+	counts[namespace] = current
+
+	jobs, err := client.BatchV1().Jobs(namespace).List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return namespaceCounts{}, fmt.Errorf("list jobs in namespace %s: %w", namespace, err)
+	}
+	current = counts[namespace]
+	current.Jobs = len(jobs.Items)
+	counts[namespace] = current
+
+	cronJobs, err := client.BatchV1().CronJobs(namespace).List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return namespaceCounts{}, fmt.Errorf("list cronjobs in namespace %s: %w", namespace, err)
+	}
+	current = counts[namespace]
+	current.CronJobs = len(cronJobs.Items)
+	counts[namespace] = current
+
+	configMaps, err := client.CoreV1().ConfigMaps(namespace).List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return namespaceCounts{}, fmt.Errorf("list configmaps in namespace %s: %w", namespace, err)
+	}
+	current = counts[namespace]
+	current.ConfigMaps = len(configMaps.Items)
+	counts[namespace] = current
+
+	secrets, err := client.CoreV1().Secrets(namespace).List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return namespaceCounts{}, fmt.Errorf("list secrets in namespace %s: %w", namespace, err)
+	}
+	current = counts[namespace]
+	current.Secrets = len(secrets.Items)
+	counts[namespace] = current
+
+	pvcs, err := client.CoreV1().PersistentVolumeClaims(namespace).List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return namespaceCounts{}, fmt.Errorf("list pvcs in namespace %s: %w", namespace, err)
+	}
+	current = counts[namespace]
+	current.PVCs = len(pvcs.Items)
+	counts[namespace] = current
+
+	return counts[namespace], nil
+}
+
+func namespaceResourceCounts(ctx context.Context, client kubernetes.Interface) (map[string]namespaceCounts, error) {
+	counts := map[string]namespaceCounts{}
+
+	pods, err := client.CoreV1().Pods("").List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("list pods across namespaces: %w", err)
+	}
+	for _, item := range pods.Items {
+		current := counts[item.Namespace]
+		current.Pods++
+		counts[item.Namespace] = current
+	}
+
+	services, err := client.CoreV1().Services("").List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("list services across namespaces: %w", err)
+	}
+	for _, item := range services.Items {
+		current := counts[item.Namespace]
+		current.Services++
+		counts[item.Namespace] = current
+	}
+
+	deployments, err := client.AppsV1().Deployments("").List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("list deployments across namespaces: %w", err)
+	}
+	for _, item := range deployments.Items {
+		current := counts[item.Namespace]
+		current.Deployments++
+		counts[item.Namespace] = current
+	}
+
+	statefulSets, err := client.AppsV1().StatefulSets("").List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("list statefulsets across namespaces: %w", err)
+	}
+	for _, item := range statefulSets.Items {
+		current := counts[item.Namespace]
+		current.StatefulSets++
+		counts[item.Namespace] = current
+	}
+
+	daemonSets, err := client.AppsV1().DaemonSets("").List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("list daemonsets across namespaces: %w", err)
+	}
+	for _, item := range daemonSets.Items {
+		current := counts[item.Namespace]
+		current.DaemonSets++
+		counts[item.Namespace] = current
+	}
+
+	jobs, err := client.BatchV1().Jobs("").List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("list jobs across namespaces: %w", err)
+	}
+	for _, item := range jobs.Items {
+		current := counts[item.Namespace]
+		current.Jobs++
+		counts[item.Namespace] = current
+	}
+
+	cronJobs, err := client.BatchV1().CronJobs("").List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("list cronjobs across namespaces: %w", err)
+	}
+	for _, item := range cronJobs.Items {
+		current := counts[item.Namespace]
+		current.CronJobs++
+		counts[item.Namespace] = current
+	}
+
+	configMaps, err := client.CoreV1().ConfigMaps("").List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("list configmaps across namespaces: %w", err)
+	}
+	for _, item := range configMaps.Items {
+		current := counts[item.Namespace]
+		current.ConfigMaps++
+		counts[item.Namespace] = current
+	}
+
+	secrets, err := client.CoreV1().Secrets("").List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("list secrets across namespaces: %w", err)
+	}
+	for _, item := range secrets.Items {
+		current := counts[item.Namespace]
+		current.Secrets++
+		counts[item.Namespace] = current
+	}
+
+	pvcs, err := client.CoreV1().PersistentVolumeClaims("").List(ctx, metav1.ListOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("list pvcs across namespaces: %w", err)
+	}
+	for _, item := range pvcs.Items {
+		current := counts[item.Namespace]
+		current.PVCs++
+		counts[item.Namespace] = current
+	}
+
+	return counts, nil
 }
 
 func listQuotaSummaries(ctx context.Context, client kubernetes.Interface, namespace string) ([]NamespaceQuotaSummary, error) {

@@ -20,7 +20,7 @@ export function AppShellHeader() {
         </Title>
         <Space size={8} wrap>
           <Text type="secondary">
-            Focused multi-cluster Kubernetes operations for the MVP scope.
+            面向 MVP 范围的多集群 Kubernetes 运维控制台。
           </Text>
           {activeClusterLabel ? <Tag color="blue">{activeClusterLabel}</Tag> : null}
           {activeNamespace ? <Tag color="geekblue">{activeNamespace}</Tag> : null}
@@ -30,7 +30,7 @@ export function AppShellHeader() {
         <Input
           allowClear
           prefix={<SearchOutlined />}
-          placeholder="Search current view"
+          placeholder="搜索当前页面"
           style={{ width: 240 }}
           value={searchTerm}
           onChange={(event) => setSearchTerm(event.target.value)}

@@ -14,7 +14,7 @@ export function GlobalContextSwitcher() {
     <Space>
       <Select
         style={{ width: 180 }}
-        placeholder="Select cluster"
+        placeholder="选择集群"
         options={clusterOptions}
         value={activeClusterId}
         onChange={(value, option) =>
@@ -26,7 +26,7 @@ export function GlobalContextSwitcher() {
       />
       <Select
         style={{ width: 180 }}
-        placeholder="Select namespace"
+        placeholder="选择命名空间"
         options={namespaceOptions}
         value={activeNamespace}
         onChange={(value) => setNamespace(value || undefined)}

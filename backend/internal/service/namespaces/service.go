@@ -11,6 +11,7 @@ import (
 
 	"github.com/lixin/k8s-manyclustermanager/backend/internal/kubernetes/clients"
 	"github.com/lixin/k8s-manyclustermanager/backend/internal/kubernetes/resources"
+	"github.com/lixin/k8s-manyclustermanager/backend/internal/service/support"
 )
 
 type clusterResolver interface {
@@ -46,7 +47,7 @@ func NewService(resolver clusterResolver) *Service {
 }
 
 func (s *Service) List(ctx context.Context, clusterID string) ([]resources.NamespaceSummary, error) {
-	bundle, err := s.resolver.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "list namespaces")
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +58,7 @@ func (s *Service) Create(ctx context.Context, clusterID string, req NamespaceCre
 	if err := req.Validate(); err != nil {
 		return resources.NamespaceSummary{}, err
 	}
-	bundle, err := s.resolver.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "create namespace")
 	if err != nil {
 		return resources.NamespaceSummary{}, err
 	}
@@ -68,7 +69,7 @@ func (s *Service) Update(ctx context.Context, clusterID, namespace string, req N
 	if err := req.Validate(); err != nil {
 		return resources.NamespaceSummary{}, err
 	}
-	bundle, err := s.resolver.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "update namespace")
 	if err != nil {
 		return resources.NamespaceSummary{}, err
 	}
@@ -76,7 +77,7 @@ func (s *Service) Update(ctx context.Context, clusterID, namespace string, req N
 }
 
 func (s *Service) Overview(ctx context.Context, clusterID, namespace string) (resources.NamespaceOverview, error) {
-	bundle, err := s.resolver.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "namespace overview")
 	if err != nil {
 		return resources.NamespaceOverview{}, err
 	}
@@ -92,7 +93,7 @@ func (s *Service) DeleteRisk(ctx context.Context, clusterID, namespace string) (
 }
 
 func (s *Service) Delete(ctx context.Context, clusterID, namespace string) error {
-	bundle, err := s.resolver.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "delete namespace")
 	if err != nil {
 		return err
 	}
@@ -100,7 +101,7 @@ func (s *Service) Delete(ctx context.Context, clusterID, namespace string) error
 }
 
 func (s *Service) ListPVCs(ctx context.Context, clusterID, namespace string) ([]resources.PVCSummary, error) {
-	bundle, err := s.resolver.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "list pvc")
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +109,7 @@ func (s *Service) ListPVCs(ctx context.Context, clusterID, namespace string) ([]
 }
 
 func (s *Service) GetPVC(ctx context.Context, clusterID, namespace, name string) (resources.PVCDetail, error) {
-	bundle, err := s.resolver.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "get pvc")
 	if err != nil {
 		return resources.PVCDetail{}, err
 	}
@@ -120,7 +121,7 @@ func (s *Service) CreatePVC(ctx context.Context, clusterID, namespace string, re
 	if err != nil {
 		return resources.PVCDetail{}, err
 	}
-	bundle, err := s.resolver.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "create pvc")
 	if err != nil {
 		return resources.PVCDetail{}, err
 	}
@@ -128,7 +129,7 @@ func (s *Service) CreatePVC(ctx context.Context, clusterID, namespace string, re
 }
 
 func (s *Service) DeletePVC(ctx context.Context, clusterID, namespace, name string) error {
-	bundle, err := s.resolver.Resolve(ctx, clusterID)
+	bundle, err := s.resolveCompatible(ctx, clusterID, "delete pvc")
 	if err != nil {
 		return err
 	}
@@ -216,4 +217,15 @@ func validateMetadataMap(values map[string]string, field string) error {
 
 func IsNotFound(err error) bool {
 	return apierrors.IsNotFound(err)
+}
+
+func (s *Service) resolveCompatible(ctx context.Context, clusterID, operation string) (*clients.Bundle, error) {
+	bundle, err := s.resolver.Resolve(ctx, clusterID)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := support.EnsureSupportedCluster(ctx, bundle, operation); err != nil {
+		return nil, err
+	}
+	return bundle, nil
 }

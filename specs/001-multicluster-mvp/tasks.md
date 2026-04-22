@@ -39,7 +39,7 @@ validated independently.
 - [X] T008 [P] Implement AES-256-GCM encryption service and key-version handling in `backend/internal/security/crypto/aesgcm.go`
 - [X] T009 [P] Implement platform data models and repositories for clusters, credentials, labels, snapshots, operations, and preferences in `backend/internal/persistence/models/` and `backend/internal/persistence/repositories/`
 - [X] T010 [P] Implement client-go cluster registry, credential decryption, and lazy client creation in `backend/internal/cluster/registry/registry.go` and `backend/internal/kubernetes/clients/factory.go`
-- [ ] T011 [P] Implement shared cluster health and capability check services in `backend/internal/cluster/health/checker.go` and `backend/internal/service/clusters/capabilities.go`
+- [X] T011 [P] Implement shared cluster health and capability check services in `backend/internal/cluster/health/checker.go` and `backend/internal/service/clusters/capabilities.go`
 - [X] T012 [P] Implement common API response envelope, request ID middleware, recovery, and error normalization in `backend/internal/api/response/response.go` and `backend/internal/api/middleware/`
 - [X] T013 [P] Implement backend input validation and confirmation request helpers in `backend/internal/security/validation/` and `backend/internal/api/handlers/confirmations.go`
 - [X] T014 [P] Implement top-level Gin router and route registration matching the OpenAPI contract in `backend/internal/api/router/router.go`
@@ -64,10 +64,10 @@ validated independently.
 - [X] T022 [P] [US1] Implement cluster CRUD, enable/disable, recheck, and overview handlers in `backend/internal/api/handlers/clusters_handler.go`
 - [X] T023 [US1] Register cluster routes and request schemas in `backend/internal/api/router/router.go` and `backend/pkg/contract/cluster_contract.go`
 - [X] T024 [P] [US1] Implement cluster list, create, edit, and detail API clients in `frontend/src/services/cluster-service.ts`
-- [ ] T025 [P] [US1] Implement cluster onboarding form with kubeconfig upload, token mode, alias, labels, and remarks in `frontend/src/features/clusters/components/ClusterOnboardForm.tsx`
-- [ ] T026 [P] [US1] Implement cluster list page with status badges, counts, search, and disable/delete actions in `frontend/src/features/clusters/pages/ClusterListPage.tsx`
-- [ ] T027 [US1] Implement cluster overview page with nodes, namespaces, and core resource summary in `frontend/src/features/clusters/pages/ClusterOverviewPage.tsx`
-- [ ] T028 [US1] Implement cluster delete and disable confirmation modals with “platform only” safety copy in `frontend/src/features/clusters/components/ClusterActionModal.tsx`
+- [X] T025 [P] [US1] Implement cluster onboarding form with kubeconfig upload, token mode, alias, labels, and remarks in `frontend/src/features/clusters/components/ClusterOnboardForm.tsx`
+- [X] T026 [P] [US1] Implement cluster list page with status badges, counts, search, and disable/delete actions in `frontend/src/features/clusters/pages/ClusterListPage.tsx`
+- [X] T027 [US1] Implement cluster overview page with nodes, namespaces, and core resource summary in `frontend/src/features/clusters/pages/ClusterOverviewPage.tsx`
+- [X] T028 [US1] Implement cluster delete and disable confirmation modals with “platform only” safety copy in `frontend/src/features/clusters/components/ClusterActionModal.tsx`
 
 **Checkpoint**: Users can onboard, inspect, disable, recheck, and remove managed clusters without touching the real cluster lifecycle.
 
@@ -83,10 +83,10 @@ validated independently.
 - [X] T030 [P] [US2] Implement namespace risk summary and quota aggregation helpers in `backend/internal/kubernetes/resources/namespaces.go`
 - [X] T031 [P] [US2] Implement namespace API handlers and route bindings in `backend/internal/api/handlers/namespaces_handler.go`
 - [X] T032 [P] [US2] Implement namespace API client methods in `frontend/src/services/namespace-service.ts`
-- [ ] T033 [P] [US2] Implement namespace list page with cluster switch integration and search in `frontend/src/features/namespaces/pages/NamespaceListPage.tsx`
-- [ ] T034 [P] [US2] Implement namespace create/edit drawer with labels and annotations editing in `frontend/src/features/namespaces/components/NamespaceFormDrawer.tsx`
-- [ ] T035 [P] [US2] Implement namespace overview page with resource summary and quota usage in `frontend/src/features/namespaces/pages/NamespaceOverviewPage.tsx`
-- [ ] T036 [US2] Implement namespace deletion confirmation modal with core resource counts and failure handling in `frontend/src/features/namespaces/components/DeleteNamespaceModal.tsx`
+- [X] T033 [P] [US2] Implement namespace list page with cluster switch integration and search in `frontend/src/features/namespaces/pages/NamespaceListPage.tsx`
+- [X] T034 [P] [US2] Implement namespace create/edit drawer with labels and annotations editing in `frontend/src/features/namespaces/components/NamespaceFormDrawer.tsx`
+- [X] T035 [P] [US2] Implement namespace overview page with resource summary and quota usage in `frontend/src/features/namespaces/pages/NamespaceOverviewPage.tsx`
+- [X] T036 [US2] Implement namespace deletion confirmation modal with core resource counts and failure handling in `frontend/src/features/namespaces/components/DeleteNamespaceModal.tsx`
 
 **Checkpoint**: Namespace CRUD and namespace risk-aware deletion are independently usable.
 
@@ -104,9 +104,10 @@ validated independently.
 - [X] T040 [P] [US3] Implement workload and Pod handlers, including SSE log endpoint, in `backend/internal/api/handlers/workloads_handler.go` and `backend/internal/api/handlers/pods_handler.go`
 - [X] T041 [P] [US3] Implement workload and Pod API clients in `frontend/src/services/workload-service.ts` and `frontend/src/services/pod-service.ts`
 - [X] T042 [P] [US3] Implement unified workload list page with kind tabs, status filters, and search in `frontend/src/features/workloads/pages/WorkloadListPage.tsx`
-- [ ] T043 [P] [US3] Implement workload detail page with specs, Pod list, events, and action toolbar in `frontend/src/features/workloads/pages/WorkloadDetailPage.tsx`
-- [ ] T044 [P] [US3] Implement Pod detail page with status, log stream viewer, and events in `frontend/src/features/workloads/pages/PodDetailPage.tsx`
-- [ ] T045 [US3] Implement workload action modals for scale, restart, rollback, YAML edit, and delete with explicit target confirmation in `frontend/src/features/workloads/components/WorkloadActionModals.tsx`
+- [X] T043 [P] [US3] Implement workload detail page with specs, Pod list, events, and action toolbar in `frontend/src/features/workloads/pages/WorkloadDetailPage.tsx`
+- [X] T044 [P] [US3] Implement Pod detail page with status, log stream viewer, and events in `frontend/src/features/workloads/pages/PodDetailPage.tsx`
+- [X] T045 [US3] Implement workload action modals for scale, restart, rollback, YAML edit, and delete with explicit target confirmation in `frontend/src/features/workloads/components/WorkloadActionModals.tsx`
+- [X] T073 [US3] Upgrade workload YAML editing to Monaco-based direct resource editing with export-prefill and save-back flow in `frontend/src/features/workloads/components/WorkloadActionModals.tsx` and `frontend/src/components/yaml/YamlResourceEditorModal.tsx`
 
 **Checkpoint**: Core workload operations provide the main kubectl-replacement value for the MVP.
 
@@ -121,11 +122,12 @@ validated independently.
 - [X] T046 [P] [US4] Implement Service, ConfigMap, Secret, and PVC backend resource services in `backend/internal/service/resources/service_resources.go` and `backend/internal/kubernetes/resources/supporting_resources.go`
 - [X] T047 [P] [US4] Implement supporting resource handlers and route bindings in `backend/internal/api/handlers/resources_handler.go`
 - [X] T048 [P] [US4] Implement supporting resource API client methods in `frontend/src/services/resource-service.ts`
-- [ ] T049 [P] [US4] Implement Service list and detail pages with selector and Endpoint views in `frontend/src/features/resources/pages/ServicePages.tsx`
-- [ ] T050 [P] [US4] Implement ConfigMap and Secret list/detail pages with key-value and YAML editing in `frontend/src/features/resources/pages/ConfigResourcePages.tsx`
-- [ ] T051 [P] [US4] Implement Secret value reveal behavior limited to the active view session in `frontend/src/features/resources/components/SecretRevealPanel.tsx`
-- [ ] T052 [P] [US4] Implement PVC list and detail pages with capacity, storage class, and related Pod display in `frontend/src/features/resources/pages/PvcPages.tsx`
-- [ ] T053 [US4] Implement create/edit/delete drawers and confirmation flows for supporting resources in `frontend/src/features/resources/components/ResourceCrudModals.tsx`
+- [X] T049 [P] [US4] Implement Service list and detail pages with selector and Endpoint views in `frontend/src/features/resources/pages/ServicePages.tsx`
+- [X] T050 [P] [US4] Implement ConfigMap and Secret list/detail pages with key-value and YAML editing in `frontend/src/features/resources/pages/ConfigResourcePages.tsx`
+- [X] T051 [P] [US4] Implement Secret value reveal behavior limited to the active view session in `frontend/src/features/resources/components/SecretRevealPanel.tsx`
+- [X] T052 [P] [US4] Implement PVC list and detail pages with capacity, storage class, and related Pod display in `frontend/src/features/resources/pages/PvcPages.tsx`
+- [X] T053 [US4] Implement create/edit/delete drawers and confirmation flows for supporting resources in `frontend/src/features/resources/components/ResourceCrudModals.tsx`
+- [X] T074 [US4] Add direct YAML editing flow for ConfigMap and Secret detail views using export and apply actions in `frontend/src/features/resources/pages/ConfigResourcePages.tsx` and `frontend/src/components/yaml/YamlResourceEditorModal.tsx`
 
 **Checkpoint**: Supporting resources can be managed without falling back to kubectl for common cases.
 
@@ -140,10 +142,10 @@ validated independently.
 - [X] T054 [P] [US5] Implement YAML parse, dry-run validate, apply, and export-cleaning backend services in `backend/internal/kubernetes/yamlapply/service.go` and `backend/internal/kubernetes/yamlapply/exporter.go`
 - [X] T055 [P] [US5] Implement YAML apply/export API handlers in `backend/internal/api/handlers/yaml_handler.go`
 - [X] T056 [P] [US5] Implement YAML apply/export client methods in `frontend/src/services/yaml-service.ts`
-- [ ] T057 [P] [US5] Integrate Monaco editor with syntax highlighting, formatting, and file import in `frontend/src/components/yaml/MonacoYamlEditor.tsx`
+- [X] T057 [P] [US5] Integrate Monaco editor with syntax highlighting, formatting, and file import in `frontend/src/components/yaml/MonacoYamlEditor.tsx`
 - [X] T058 [P] [US5] Implement YAML center page with cluster/namespace targeting, validation feedback, and apply result rendering in `frontend/src/features/yaml-center/pages/YamlCenterPage.tsx`
-- [ ] T059 [P] [US5] Implement reusable export YAML action for resource detail pages in `frontend/src/features/yaml-center/components/ExportYamlButton.tsx`
-- [ ] T060 [US5] Wire YAML export buttons into cluster resource detail views in `frontend/src/features/workloads/pages/WorkloadDetailPage.tsx` and `frontend/src/features/resources/pages/`
+- [X] T059 [P] [US5] Implement reusable export YAML action for resource detail pages in `frontend/src/features/yaml-center/components/ExportYamlButton.tsx`
+- [X] T060 [US5] Wire YAML export buttons into cluster resource detail views in `frontend/src/features/workloads/pages/WorkloadDetailPage.tsx` and `frontend/src/features/resources/pages/`
 
 **Checkpoint**: Operators can move between UI-driven and YAML-driven workflows without leaving the platform.
 
@@ -156,10 +158,10 @@ validated independently.
 **Independent Test**: Switch cluster/namespace from the top bar and verify current views refresh automatically while all operations show loading, success, and error feedback.
 
 - [X] T061 [P] [US6] Implement top-level cluster and namespace switcher components bound to the global store in `frontend/src/components/layout/GlobalContextSwitcher.tsx`
-- [ ] T062 [P] [US6] Implement shared resource search state and reusable search toolbar in `frontend/src/components/tables/ResourceSearchBar.tsx`
-- [ ] T063 [P] [US6] Implement shared async loading overlays, optimistic button locks, and toast feedback patterns in `frontend/src/components/feedback/AsyncFeedback.tsx`
-- [ ] T064 [P] [US6] Implement backend operation recording and frontend operation feedback rendering in `backend/internal/service/platform/operations.go` and `frontend/src/features/platform/components/OperationToastHost.tsx`
-- [ ] T065 [US6] Apply global context refresh, search, and feedback patterns across all resource pages in `frontend/src/features/` and `frontend/src/hooks/useContextRefresh.ts`
+- [X] T062 [P] [US6] Implement shared resource search state and reusable search toolbar in `frontend/src/components/tables/ResourceSearchBar.tsx`
+- [X] T063 [P] [US6] Implement shared async loading overlays, optimistic button locks, and toast feedback patterns in `frontend/src/components/feedback/AsyncFeedback.tsx`
+- [X] T064 [P] [US6] Implement backend operation recording and frontend operation feedback rendering in `backend/internal/service/platform/operations.go` and `frontend/src/features/platform/components/OperationToastHost.tsx`
+- [X] T065 [US6] Apply global context refresh, search, and feedback patterns across all resource pages in `frontend/src/features/` and `frontend/src/hooks/useContextRefresh.ts`
 
 **Checkpoint**: The full product has a coherent and safe operator experience across every module.
 
@@ -170,12 +172,12 @@ validated independently.
 **Purpose**: Finalize packaging, compatibility, documentation, and end-to-end validation.
 
 - [X] T066 [P] Add frontend asset embedding and production static file serving in `backend/cmd/server/main.go` and `backend/static/`
-- [ ] T067 [P] Add Kubernetes 1.28-1.36 compatibility matrix helpers and fallback logic in `backend/internal/kubernetes/versioning/matrix.go`
-- [ ] T068 [P] Add structured audit-safe logging for cluster operations and API failures in `backend/internal/api/middleware/logging.go` and `backend/internal/service/`
-- [ ] T069 [P] Validate and refine the OpenAPI contract against implemented handlers in `specs/001-multicluster-mvp/contracts/openapi.yaml`
+- [X] T067 [P] Add Kubernetes 1.28-1.36 compatibility matrix helpers and fallback logic in `backend/internal/kubernetes/versioning/matrix.go`
+- [X] T068 [P] Add structured audit-safe logging for cluster operations and API failures in `backend/internal/api/middleware/logging.go` and `backend/internal/service/`
+- [X] T069 [P] Validate and refine the OpenAPI contract against implemented handlers in `specs/001-multicluster-mvp/contracts/openapi.yaml`
 - [X] T070 [P] Add standalone Docker Compose deployment file and env template in `docker-compose.yml` and `.env.compose.example`
 - [X] T071 [P] Update developer and deployment documentation in `specs/001-multicluster-mvp/quickstart.md` and `README.md`
-- [ ] T072 Run manual MVP quickstart and Docker Compose deployment validation and record any fixes in `specs/001-multicluster-mvp/quickstart.md`
+- [X] T072 Run manual MVP quickstart and Docker Compose deployment validation and record any fixes in `specs/001-multicluster-mvp/quickstart.md`
 
 ---
 

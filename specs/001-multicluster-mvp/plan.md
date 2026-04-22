@@ -28,7 +28,7 @@ OpenAPI contract validation, and compatibility checks against Kubernetes 1.28-1.
 **Target Platform**: Linux-hosted web application for operators and developers
 managing existing Kubernetes clusters  
 **Project Type**: Frontend + backend web application with a single-binary
-distribution option and Docker packaging  
+distribution option, Docker packaging, and Docker Compose standalone deployment  
 **Performance Goals**: Cluster and resource list views should return visible
 results quickly enough to support day-to-day operator workflows; logs and YAML
 apply feedback should stream progressively instead of waiting for full completion  
@@ -56,6 +56,8 @@ and standard namespace-scoped resources from a single application instance
 - Pass: design includes global cluster/namespace switching, clear loading states,
   and explicit success/failure feedback.
 - Pass: compatibility strategy is documented for Kubernetes 1.28-1.36.
+- Pass: deployment scope remains lightweight and does not add non-MVP platform
+  services; Docker Compose is used only as a standalone deployment convenience.
 
 ## Project Structure
 

@@ -2,21 +2,19 @@ package clusters
 
 import (
 	"context"
-	"fmt"
 	"time"
 
-	"github.com/google/uuid"
+	"go.uber.org/zap"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/lixin/k8s-manyclustermanager/backend/internal/cluster/credentials"
-	"github.com/lixin/k8s-manyclustermanager/backend/internal/cluster/health"
 	"github.com/lixin/k8s-manyclustermanager/backend/internal/cluster/registry"
-	"github.com/lixin/k8s-manyclustermanager/backend/internal/kubernetes/clients"
+	"github.com/lixin/k8s-manyclustermanager/backend/internal/kubernetes/versioning"
 	"github.com/lixin/k8s-manyclustermanager/backend/internal/persistence/models"
 	"github.com/lixin/k8s-manyclustermanager/backend/internal/persistence/repositories"
 	cryptoSvc "github.com/lixin/k8s-manyclustermanager/backend/internal/security/crypto"
 	"github.com/lixin/k8s-manyclustermanager/backend/internal/security/validation"
+	"github.com/lixin/k8s-manyclustermanager/backend/internal/service/support"
 )
 
 type Service struct {
@@ -27,88 +25,6 @@ type Service struct {
 
 func NewService(repo *repositories.ClusterRepository, reg *registry.Registry, crypto *cryptoSvc.AESGCM) *Service {
 	return &Service{repo: repo, registry: reg, crypto: crypto}
-}
-
-func (s *Service) Create(ctx context.Context, req validation.ClusterCreateRequest) (models.Cluster, error) {
-	if err := req.Validate(); err != nil {
-		return models.Cluster{}, err
-	}
-
-	var (
-		payload   []byte
-		apiServer string
-		err       error
-		ctype     string
-	)
-
-	switch req.Mode {
-	case "kubeconfig":
-		payload, apiServer, err = credentials.ParseKubeconfigContexts(req.KubeconfigContent, req.Contexts)
-		ctype = "kubeconfig"
-	case "token":
-		payload, apiServer, err = credentials.ParseTokenInput(req.TokenInput())
-		ctype = "token"
-	default:
-		err = fmt.Errorf("unsupported mode %q", req.Mode)
-	}
-	if err != nil {
-		return models.Cluster{}, err
-	}
-
-	checkCtx, cancel := health.TimeoutContext(ctx)
-	defer cancel()
-
-	bundle, err := clients.FromCredential(checkCtx, ctype, payload)
-	if err != nil {
-		return models.Cluster{}, err
-	}
-	summary, permissions, err := health.Check(checkCtx, bundle)
-	if err != nil {
-		return models.Cluster{}, err
-	}
-
-	now := time.Now().UTC()
-	cluster := models.Cluster{
-		ID:             uuid.NewString(),
-		SourceType:     req.Mode,
-		APIServer:      apiServer,
-		DisplayName:    req.DisplayName,
-		Remark:         req.Remark,
-		Enabled:        true,
-		Status:         "online",
-		K8sVersion:     summary.Version,
-		NodeCount:      summary.NodeCount,
-		NamespaceCount: summary.NamespaceCount,
-		LastCheckedAt:  &now,
-		LastError:      "",
-		CreatedAt:      now,
-		UpdatedAt:      now,
-		Labels:         req.Labels,
-	}
-
-	envelope, err := s.crypto.Encrypt(payload)
-	if err != nil {
-		return models.Cluster{}, fmt.Errorf("encrypt credential payload: %w", err)
-	}
-
-	credential := models.Credential{
-		ClusterID:        cluster.ID,
-		CredentialType:   ctype,
-		EncryptedPayload: envelope.Ciphertext,
-		Nonce:            envelope.Nonce,
-		KeyVersion:       envelope.KeyVersion,
-		PayloadChecksum:  envelope.Checksum,
-		CreatedAt:        now,
-		UpdatedAt:        now,
-	}
-
-	if err := s.repo.Create(ctx, cluster, credential); err != nil {
-		return models.Cluster{}, err
-	}
-	if err := s.repo.StoreSnapshot(ctx, cluster.ID, summary.ResourceCounts, permissions, cluster, now); err != nil {
-		return models.Cluster{}, err
-	}
-	return cluster, nil
 }
 
 func (s *Service) List(ctx context.Context) ([]models.Cluster, error) {
@@ -130,14 +46,24 @@ func (s *Service) Update(ctx context.Context, clusterID string, req validation.C
 	cluster.Labels = req.Labels
 	cluster.UpdatedAt = time.Now().UTC()
 	if err := s.repo.UpdateMetadata(ctx, cluster); err != nil {
+		support.AuditFailure("cluster.update", err, zap.String("clusterId", clusterID))
 		return models.Cluster{}, err
 	}
+	support.Audit("cluster.update",
+		zap.String("clusterId", cluster.ID),
+		zap.String("displayName", cluster.DisplayName),
+	)
 	return cluster, nil
 }
 
 func (s *Service) Delete(ctx context.Context, clusterID string) error {
 	s.registry.Evict(clusterID)
-	return s.repo.SoftDelete(ctx, clusterID, time.Now().UTC())
+	if err := s.repo.SoftDelete(ctx, clusterID, time.Now().UTC()); err != nil {
+		support.AuditFailure("cluster.delete", err, zap.String("clusterId", clusterID))
+		return err
+	}
+	support.Audit("cluster.delete", zap.String("clusterId", clusterID))
+	return nil
 }
 
 func (s *Service) SetEnabled(ctx context.Context, clusterID string, enabled bool) (models.Cluster, error) {
@@ -151,60 +77,14 @@ func (s *Service) SetEnabled(ctx context.Context, clusterID string, enabled bool
 		s.registry.Evict(clusterID)
 	}
 	if err := s.repo.UpdateMetadata(ctx, cluster); err != nil {
+		support.AuditFailure("cluster.set_enabled", err, zap.String("clusterId", clusterID), zap.Bool("enabled", enabled))
 		return models.Cluster{}, err
 	}
+	support.Audit("cluster.set_enabled",
+		zap.String("clusterId", cluster.ID),
+		zap.Bool("enabled", enabled),
+	)
 	return cluster, nil
-}
-
-func (s *Service) Recheck(ctx context.Context, clusterID string) (models.Cluster, map[string]bool, error) {
-	cluster, credential, err := s.repo.Get(ctx, clusterID)
-	if err != nil {
-		return models.Cluster{}, nil, err
-	}
-
-	plain, err := s.crypto.Decrypt(credential.EncryptedPayload, credential.Nonce)
-	if err != nil {
-		return models.Cluster{}, nil, fmt.Errorf("decrypt credential for recheck: %w", err)
-	}
-
-	checkCtx, cancel := health.TimeoutContext(ctx)
-	defer cancel()
-	bundle, err := clients.FromCredential(checkCtx, credential.CredentialType, plain)
-	if err != nil {
-		cluster.Status = "offline"
-		cluster.LastError = err.Error()
-		cluster.UpdatedAt = time.Now().UTC()
-		_ = s.repo.UpdateMetadata(ctx, cluster)
-		return cluster, nil, err
-	}
-
-	summary, permissions, err := health.Check(checkCtx, bundle)
-	if err != nil {
-		cluster.Status = "offline"
-		cluster.LastError = err.Error()
-		cluster.UpdatedAt = time.Now().UTC()
-		_ = s.repo.UpdateMetadata(ctx, cluster)
-		return cluster, nil, err
-	}
-
-	now := time.Now().UTC()
-	cluster.Status = "online"
-	cluster.K8sVersion = summary.Version
-	cluster.NodeCount = summary.NodeCount
-	cluster.NamespaceCount = summary.NamespaceCount
-	cluster.LastCheckedAt = &now
-	cluster.LastError = ""
-	cluster.UpdatedAt = now
-
-	if err := s.repo.UpdateMetadata(ctx, cluster); err != nil {
-		return models.Cluster{}, nil, err
-	}
-	if err := s.repo.StoreSnapshot(ctx, cluster.ID, summary.ResourceCounts, permissions, cluster, now); err != nil {
-		return models.Cluster{}, nil, err
-	}
-
-	s.registry.Evict(clusterID)
-	return cluster, permissions, nil
 }
 
 func (s *Service) Overview(ctx context.Context, clusterID string) (map[string]any, error) {
@@ -213,9 +93,10 @@ func (s *Service) Overview(ctx context.Context, clusterID string) (map[string]an
 		return nil, err
 	}
 	overview := map[string]any{
-		"cluster":    cluster,
-		"nodes":      []any{},
-		"namespaces": []any{},
+		"cluster":       cluster,
+		"nodes":         []any{},
+		"namespaces":    []any{},
+		"compatibility": support.CompatibilityPayload(cluster.K8sVersion),
 		"resourceSummary": map[string]any{
 			"nodeCount":      cluster.NodeCount,
 			"namespaceCount": cluster.NamespaceCount,
@@ -228,6 +109,14 @@ func (s *Service) Overview(ctx context.Context, clusterID string) (map[string]an
 
 	bundle, err := s.registry.Resolve(ctx, clusterID)
 	if err != nil {
+		return overview, nil
+	}
+	if assessment, err := support.EnsureSupportedCluster(ctx, bundle, "cluster overview"); err != nil {
+		overview["compatibility"] = map[string]any{
+			"assessment": assessment,
+			"matrix":     versioning.Matrix(),
+			"error":      err.Error(),
+		}
 		return overview, nil
 	}
 
@@ -260,4 +149,11 @@ func nodeReadyStatus(conditions []corev1.NodeCondition) string {
 		}
 	}
 	return "Unknown"
+}
+
+func (s *Service) markClusterOffline(ctx context.Context, cluster *models.Cluster, cause error) {
+	cluster.Status = "offline"
+	cluster.LastError = cause.Error()
+	cluster.UpdatedAt = time.Now().UTC()
+	_ = s.repo.UpdateMetadata(ctx, *cluster)
 }

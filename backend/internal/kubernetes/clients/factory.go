@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/lixin/k8s-manyclustermanager/backend/internal/cluster/credentials"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	versioninfo "k8s.io/apimachinery/pkg/version"
 	"k8s.io/client-go/discovery"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
@@ -20,6 +22,10 @@ type Bundle struct {
 	Typed     kubernetes.Interface
 	Dynamic   dynamic.Interface
 	Discovery discovery.DiscoveryInterface
+
+	versionOnce sync.Once
+	versionInfo *versioninfo.Info
+	versionErr  error
 }
 
 func FromCredential(ctx context.Context, credentialType string, payload []byte) (*Bundle, error) {
@@ -94,4 +100,11 @@ func PreferredGVK(kind string) schema.GroupVersionKind {
 	default:
 		return schema.GroupVersionKind{}
 	}
+}
+
+func (b *Bundle) ServerVersion() (*versioninfo.Info, error) {
+	b.versionOnce.Do(func() {
+		b.versionInfo, b.versionErr = b.Discovery.ServerVersion()
+	})
+	return b.versionInfo, b.versionErr
 }

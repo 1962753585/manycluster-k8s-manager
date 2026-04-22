@@ -9,6 +9,7 @@
 - npm 10+
 - SQLite 3
 - Docker Desktop or compatible container runtime
+- Docker Compose v2
 - Access to at least one Kubernetes 1.28-1.36 cluster for integration testing
 
 ### 1. Prepare environment
@@ -44,7 +45,7 @@ Expected default URL: `http://localhost:5173`
 
 ```bash
 cd backend
-go mod tidy
+GOPROXY=https://goproxy.cn,direct go mod tidy
 go run ./cmd/server
 ```
 
@@ -56,14 +57,14 @@ Backend:
 
 ```bash
 cd backend
-go test ./...
+GOPROXY=https://goproxy.cn,direct go test ./...
 ```
 
 Frontend:
 
 ```bash
 cd frontend
-npm test
+npm run build
 ```
 
 Contract validation:
@@ -132,6 +133,32 @@ docker run -d \
   manyclustermanager:latest
 ```
 
+### Docker Compose deployment
+
+Provide a standalone deployment file at repository root:
+
+```bash
+docker compose --env-file .env.compose.example config
+cp .env.compose.example .env.compose
+docker compose --env-file .env.compose up -d --build
+```
+
+Compose requirements:
+
+- mount a persistent host volume for the SQLite database
+- inject `ENCRYPTION_KEY_HEX` from environment variables or a local env file
+- expose the application on a single HTTP port
+- avoid hard-coding secrets inside `docker-compose.yml`
+
+Recommended runtime structure:
+
+```text
+.
+├── docker-compose.yml
+├── .env.compose
+└── data/
+```
+
 ### Operational notes
 
 - Back up the SQLite database and encryption key together; one without the other
@@ -141,6 +168,19 @@ docker run -d \
 - Use HTTPS or trusted internal TLS termination in front of the application.
 - For MVP, deploy as a single instance. Horizontal expansion is possible later
   once SQLite is replaced and shared key management is introduced.
+
+## Validation Record
+
+Validated on `2026-04-21` against the current repository state:
+
+- Backend verification passed with `GOPROXY=https://goproxy.cn,direct go test ./...`.
+- Frontend verification passed with `npm run build`.
+- Docker Compose verification passed with `docker compose --env-file .env.compose.example config`.
+
+Observed notes:
+
+- `docker compose config` without `--env-file` fails because `.env.compose` is intentionally not committed.
+- The frontend currently does not define an `npm test` script, so build validation is the available frontend gate in this repository state.
 
 ## Manual Verification Checklist
 

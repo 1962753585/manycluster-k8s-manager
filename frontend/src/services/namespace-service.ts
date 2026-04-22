@@ -17,6 +17,11 @@ export type NamespaceSummary = {
   createdAt: string;
 };
 
+type NamespaceSummaryResponse = Omit<NamespaceSummary, "labels" | "annotations"> & {
+  labels?: Record<string, string> | null;
+  annotations?: Record<string, string> | null;
+};
+
 const client = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? "/api/v1",
   timeout: 8000
@@ -65,6 +70,14 @@ async function fallback<T>(request: () => Promise<T>, mock: T): Promise<T> {
   }
 }
 
+function normalizeNamespaceSummary(item: NamespaceSummaryResponse): NamespaceSummary {
+  return {
+    ...item,
+    labels: item.labels ?? {},
+    annotations: item.annotations ?? {}
+  };
+}
+
 export const namespaceService = {
   listNamespaces(clusterId?: string) {
     if (!clusterId) {
@@ -72,8 +85,10 @@ export const namespaceService = {
     }
     return fallback(
       async () => {
-        const { data } = await client.get<{ data: NamespaceSummary[] }>(`/clusters/${clusterId}/namespaces`);
-        return data.data;
+        const { data } = await client.get<{ data: NamespaceSummaryResponse[] }>(
+          `/clusters/${clusterId}/namespaces`
+        );
+        return data.data.map(normalizeNamespaceSummary);
       },
       mockNamespaces
     );
@@ -82,8 +97,11 @@ export const namespaceService = {
   createNamespace(clusterId: string, payload: Pick<NamespaceSummary, "name" | "labels" | "annotations">) {
     return fallback(
       async () => {
-        const { data } = await client.post<{ data: NamespaceSummary }>(`/clusters/${clusterId}/namespaces`, payload);
-        return data.data;
+        const { data } = await client.post<{ data: NamespaceSummaryResponse }>(
+          `/clusters/${clusterId}/namespaces`,
+          payload
+        );
+        return normalizeNamespaceSummary(data.data);
       },
       {
         ...mockNamespaces[0],
@@ -97,11 +115,11 @@ export const namespaceService = {
   updateNamespace(clusterId: string, name: string, payload: Pick<NamespaceSummary, "labels" | "annotations">) {
     return fallback(
       async () => {
-        const { data } = await client.patch<{ data: NamespaceSummary }>(
+        const { data } = await client.patch<{ data: NamespaceSummaryResponse }>(
           `/clusters/${clusterId}/namespaces/${name}`,
           payload
         );
-        return data.data;
+        return normalizeNamespaceSummary(data.data);
       },
       {
         ...(mockNamespaces.find((namespace) => namespace.name === name) ?? mockNamespaces[0]),
