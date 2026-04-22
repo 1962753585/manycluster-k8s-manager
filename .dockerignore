@@ -1,6 +1,11 @@
 .git
 .gitignore
 node_modules
+frontend/node_modules
+backend/bin
+frontend/dist
+backend/.cache
+backend/data
 dist
 build
 coverage

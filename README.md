@@ -1,39 +1,44 @@
 # K8s ManyClusterManager
 
-Lightweight multi-cluster Kubernetes web console focused on the most common `kubectl` workflows only.
+一个轻量级多集群 Kubernetes Web 控制台，聚焦最常用的 `kubectl` 日常操作场景。
 
-## Scope
+## 项目范围
 
-- Manage existing clusters only
-- Cluster onboarding, status, and overview
-- Namespace CRUD and deletion risk review
-- Core workload operations
-- Services, ConfigMaps, Secrets, PVCs
-- YAML apply, format, and export
-- Docker and Docker Compose standalone deployment
+- 仅管理已存在的 Kubernetes 集群
+- 集群接入、状态检查与基础概览
+- 命名空间增删改查与删除风险评估
+- 核心工作负载操作
+- Service、ConfigMap、Secret、PVC 管理
+- YAML 应用、格式化、导出与直接编辑
+- Docker / Docker Compose 独立部署
 
-## Non-Goals
+## 非目标
 
-- CI/CD, image registry, or pipeline features
-- Metrics, log aggregation, or alerting platforms
-- Fine-grained RBAC or organization management
-- Cluster lifecycle management
-- Batch operations or force delete
+- CI/CD、镜像仓库或流水线能力
+- 指标平台、日志聚合、告警平台
+- 细粒度 RBAC 或组织管理
+- 集群生命周期管理
+- 批量操作或强制删除
 
-## Tech Stack
+## 技术栈
 
-- Backend: Go 1.22+, Gin, `client-go`, SQLite, Zap
-- Frontend: React 18, TypeScript, Vite, Ant Design 5, Zustand
-- Deployment: single binary + static frontend assets, Docker, Docker Compose
+- 后端：Go 1.22+、Gin、`client-go`、SQLite、Zap
+- 前端：React 18、TypeScript、Vite、Ant Design 5、Zustand
+- 部署：前后端静态资源部署、Docker、Docker Compose
 
-## Implementation Note
+## 当前实现说明
 
-- The current backend serves frontend assets from `frontend/dist` at runtime.
-- Static asset embedding is not completed yet, so release packaging still depends on external built frontend files.
+- 当前仓库默认使用 SQLite 作为持久化存储。
+- 集群接入凭据会经 AES-256-GCM 加密后写入数据库。
+- `docker-compose.yml` 已调整为前后端分离部署：
+  - `frontend` 使用 Nginx 提供静态页面
+  - `backend` 提供 API
+  - SQLite 仍由后端容器通过挂载卷持久化
+- 根目录 [Dockerfile](./Dockerfile) 仍保留单镜像部署路径；如果使用 Compose，请优先使用 `Dockerfile.backend`、`Dockerfile.frontend` 和 `docker-compose.yml`。
 
-## Local Development
+## 本地开发
 
-### Backend
+### 启动后端
 
 ```bash
 cd backend
@@ -44,7 +49,9 @@ GOPROXY=https://goproxy.cn,direct go test ./...
 go run ./cmd/server
 ```
 
-### Frontend
+默认地址：`http://localhost:8080`
+
+### 启动前端
 
 ```bash
 cd frontend
@@ -52,34 +59,84 @@ npm install
 npm run dev
 ```
 
-## Docker Compose
+默认地址：`http://localhost:5173`
+
+前端开发模式下会通过 Vite 代理把 `/api` 请求转发到本地后端。
+
+## Docker Compose 部署
 
 ```bash
 docker compose --env-file .env.compose.example config
 cp .env.compose.example .env.compose
-docker compose --env-file .env.compose up --build
+docker compose --env-file .env.compose up -d --build
 ```
 
-## Release Build
+启动后：
+
+- 前端访问地址：`http://localhost:8080`
+- 后端 API 直接暴露地址：`http://localhost:18080`
+
+## 构建发布
+
+### 前端构建
+
+```bash
+cd frontend
+npm run build
+```
+
+### 后端构建
+
+```bash
+cd backend
+go build -o bin/manyclustermanager ./cmd/server
+```
+
+### 仓库内发布脚本
 
 ```bash
 ./scripts/build-release.sh
 ```
 
-## Validation Status
+## 验证状态
 
-- Backend tests: `GOPROXY=https://goproxy.cn,direct go test ./...`
-- Frontend build: `npm run build`
-- Docker Compose config validation: `docker compose --env-file .env.compose.example config`
+- 后端编译 / 测试：`GOPROXY=https://goproxy.cn,direct go test ./...`
+- 前端构建：`npm run build`
+- Docker Compose 配置校验：`docker compose --env-file .env.compose.example config`
 
-Validated on `2026-04-21`:
+已验证项：
 
-- Backend `go test ./...` passed with `GOPROXY=https://goproxy.cn,direct`.
-- Frontend production build passed with `npm run build`.
-- `docker compose config` fails without an env file by design; use `--env-file .env.compose.example` for validation or copy `.env.compose` first.
+- 后端 `go build ./...` 可通过
+- 前端生产构建可通过
+- Docker Compose 可完成镜像构建、健康检查与容器启动
 
-## Specification Docs
+说明：
 
-- `specs/001-multicluster-mvp/spec.md`
-- `specs/001-multicluster-mvp/plan.md`
-- `specs/001-multicluster-mvp/tasks.md`
+- 当前前端尚未提供独立 `npm test` 脚本，因此前端以类型检查和生产构建作为主要验证门槛。
+- 若使用 Compose，请不要把真实密钥直接写入仓库文件，建议放在 `.env.compose` 中。
+
+## 环境变量
+
+常用后端环境变量如下：
+
+```bash
+APP_ADDR=:8080
+APP_ENV=production
+SQLITE_PATH=/data/manyclustermanager.db
+ENCRYPTION_KEY_HEX=<64位十六进制字符串>
+ENCRYPTION_KEY_VERSION=v1
+LOG_LEVEL=info
+FRONTEND_DIST=/app/empty
+```
+
+## 项目文档
+
+- [spec.md](./specs/001-multicluster-mvp/spec.md)
+- [plan.md](./specs/001-multicluster-mvp/plan.md)
+- [tasks.md](./specs/001-multicluster-mvp/tasks.md)
+
+## 后续建议
+
+- 将命名空间与资源列表的性能优化继续扩展到更多接口
+- 为前后端分离部署补充更完整的生产文档
+- 如果后续要做多实例部署，再考虑把 SQLite 替换成外部数据库

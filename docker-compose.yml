@@ -11,6 +11,12 @@ services:
       - "18080:8080"
     volumes:
       - ./data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
     mem_limit: 256m
     mem_reservation: 128m
     restart: unless-stopped
@@ -22,7 +28,8 @@ services:
     image: manyclustermanager-frontend:local
     container_name: manyclustermanager-frontend
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     ports:
       - "8080:80"
     mem_limit: 256m
